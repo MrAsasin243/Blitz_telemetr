@@ -251,6 +251,7 @@ class LiveReplayParser:
     # ------------------------------------------------------------------ state
     def _init_state(self) -> None:
         self.movements: list[Movement] = []
+        self.latest_movements: dict[int, Movement] = {}
         self.turret_yaws: list[TurretYaw] = []
         self.health: list[HealthUpdate] = []
         self.health_snapshots: list[HealthSnapshot] = []
@@ -646,6 +647,8 @@ class LiveReplayParser:
     def _merge_batch(self, packets: list[Packet]) -> None:
         events = parse_events(packets)
         self.movements.extend(events.movements)
+        for movement in events.movements:
+            self.latest_movements[movement.entity] = movement
         self.turret_yaws.extend(events.turret_yaws)
         self.health.extend(events.health)
         self.health_snapshots.extend(events.health_snapshots)

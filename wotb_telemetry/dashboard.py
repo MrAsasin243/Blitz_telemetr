@@ -180,6 +180,15 @@ class DashboardHub:
             # snapshot from /api/live-replay after this lightweight notification.
             self._broadcast_locked(("live_replay", {"status": status_copy}))
 
+    def publish_live_positions(self, payload: dict[str, Any]) -> None:
+        """Broadcast only the newest visibility-gated vehicle positions."""
+        if not payload or not payload.get("battle_id"):
+            return
+        with self._lock:
+            if self._closed:
+                return
+            self._broadcast_locked(("live_positions", payload))
+
     # ------------------------------------------------------------------- read
     @property
     def closed(self) -> bool:
@@ -480,7 +489,7 @@ class _DashboardHandler(BaseHTTPRequestHandler):
                 kind, payload = item
                 if kind == "event":
                     self._write_sse("event", payload, event_id=payload.get("seq"))
-                elif kind in ("state", "snapshot", "movement", "live_replay"):
+                elif kind in ("state", "snapshot", "movement", "live_replay", "live_positions"):
                     self._write_sse(kind, payload)
                 last_keepalive = time.monotonic()
             try:
@@ -626,6 +635,9 @@ class LiveDashboard:
         self, status: dict[str, Any], payload: dict[str, Any] | None = None
     ) -> None:
         self.hub.publish_live_replay(status, payload)
+
+    def publish_live_positions(self, payload: dict[str, Any]) -> None:
+        self.hub.publish_live_positions(payload)
 
     def __enter__(self) -> "LiveDashboard":
         self.start()

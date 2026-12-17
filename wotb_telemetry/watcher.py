@@ -157,6 +157,7 @@ class Watcher:
         self._live_replay_last_scan = 0.0
         self._live_replay_last_build = 0.0
         self._live_replay_signature: tuple[Any, ...] | None = None
+        self._live_replay_position_signature: tuple[Any, ...] | None = None
 
         self.recorder.diagnostic(
             "info",
@@ -1090,6 +1091,80 @@ class Watcher:
             except Exception as exc:  # noqa: BLE001 - display must not stop capture
                 self._record_dashboard_error(exc)
 
+    def _publish_live_replay_positions(
+        self, parser: LiveReplayParser, battle_id: str
+    ) -> None:
+        """Push small current-position updates without rebuilding the full tracks."""
+        if self.dashboard is None or parser.packet_count <= 0:
+            return
+        entity_ids = set(parser.roster)
+        if parser.self_entity_id is not None:
+            entity_ids.add(parser.self_entity_id)
+        if not entity_ids:
+            return
+
+        # The parser maintains this index incrementally; avoid rescanning the
+        # entire (ever-growing) movement history on every fast watcher tick.
+        latest = {
+            entity: parser.latest_movements[entity]
+            for entity in entity_ids
+            if entity in parser.latest_movements
+        }
+
+        current_packet = parser.packet_count - 1
+        positions: list[dict[str, Any]] = []
+        signature_rows: list[tuple[Any, ...]] = []
+        for entity in sorted(latest):
+            movement = latest[entity]
+            relation = parser.relation(entity)
+            if relation not in ("self", "ally", "enemy", "roster_unknown"):
+                continue
+            # Apply the same visibility gate both at the movement frame and now.
+            if not parser.is_entity_exposed(entity, movement.packet_index):
+                continue
+            if not parser.is_entity_exposed(entity, current_packet):
+                continue
+            if relation == "enemy":
+                visible_start = parser.current_visible_start(entity)
+                if visible_start is None or movement.packet_index < visible_start:
+                    continue
+
+            entry = parser.roster.get(entity)
+            nickname = (entry.nickname if entry and entry.nickname else parser.entity_name(entity))
+            position = {
+                "time": round(movement.time, 3),
+                "packet_index": movement.packet_index,
+                "x": round(movement.x, 3),
+                "y": round(movement.y, 3),
+                "z": round(movement.z, 3),
+                "yaw_deg": round(movement.yaw * 57.29577951308232, 3),
+                "pitch_deg": round(movement.pitch * 57.29577951308232, 3),
+                "roll_deg": round(movement.roll * 57.29577951308232, 3),
+                "error_x": round(movement.error_x, 3),
+                "error_y": round(movement.error_y, 3),
+                "error_z": round(movement.error_z, 3),
+                "volatile": bool(movement.volatile),
+                "provenance": "observed",
+            }
+            positions.append({
+                "entity_id": entity,
+                "nickname": nickname,
+                "relation": relation,
+                "exposed": True,
+                "position": position,
+            })
+            signature_rows.append((entity, movement.packet_index, position["x"], position["z"]))
+
+        signature = tuple(signature_rows)
+        if signature == self._live_replay_position_signature:
+            return
+        self._live_replay_position_signature = signature
+        self.dashboard.publish_live_positions({
+            "battle_id": battle_id,
+            "packet_count": parser.packet_count,
+            "positions": positions,
+        })
+
     def _find_live_recording(self, session: BattleSession) -> Path | None:
         replay_root = self.sources.get("replays_dir")
         if replay_root is None or not Path(replay_root).is_dir():
@@ -1128,6 +1203,7 @@ class Watcher:
             self._live_replay_signature = None
             self._live_replay_last_scan = 0.0
             self._live_replay_last_build = 0.0
+            self._live_replay_position_signature = None
             self._publish_live_replay({
                 "battle_id": session.battle_id,
                 "status": "waiting_for_recording",
@@ -1158,6 +1234,8 @@ class Watcher:
 
         parser.self_entity_id = session.self_vehicle_id
         poll = parser.poll()
+        if poll.status != "error" and poll.header_ready and parser.self_entity_id is not None:
+            self._publish_live_replay_positions(parser, session.battle_id)
         if poll.status == "error":
             failed = {
                 "battle_id": session.battle_id,
@@ -1215,7 +1293,7 @@ class Watcher:
         )
         if signature == self._live_replay_signature:
             return
-        if now - self._live_replay_last_build < 0.75:
+        if now - self._live_replay_last_build < 0.35:
             return
         try:
             gated = compute_gated_replay(
