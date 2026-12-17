@@ -1,14 +1,14 @@
 """Local live web dashboard for the watcher.
 
 Standard library only: a threaded ``http.server`` bound to localhost serves a
-self-contained HTML page and four JSON/SSE endpoints:
+self-contained HTML page and local JSON/SSE endpoints:
 
-- ``GET /api/state``: latest watcher/battle state (no event history);
+- ``GET /api/state``: latest watcher/battle state;
 - ``GET /api/events?after=SEQ&limit=N``: bounded normalized event history;
 - ``GET /api/movement?battle_id=ID``: post-battle replay movement payload;
+- ``GET /api/live-replay?battle_id=ID``: latest visibility-gated live tracks/actions;
 - ``GET /api/stream?after=SEQ``: Server-Sent Events (``state``, ``event``,
-  ``snapshot``, ``movement``, plus keepalive comments) for live consumers and
-  future graphs.
+  ``snapshot``, ``movement``, ``live_replay``, plus keepalive comments).
 
 The server is read-only and local; it never accepts writes or modifies client
 files. The ``LiveDashboard`` object is attached to a running ``Watcher`` and
@@ -34,6 +34,7 @@ from .util import iso_utc, utc_now
 MAX_EVENT_HISTORY = 2000
 MAX_SNAPSHOT_HISTORY = 600
 MAX_MOVEMENT_PAYLOADS = 4
+MAX_LIVE_REPLAY_PAYLOADS = 4
 SUBSCRIBER_QUEUE_SIZE = 4096
 SSE_KEEPALIVE_SECONDS = 10.0
 
@@ -52,6 +53,7 @@ class DashboardHub:
         self._events: deque[dict[str, Any]] = deque(maxlen=max(1, max_events))
         self._snapshots: deque[dict[str, Any]] = deque(maxlen=MAX_SNAPSHOT_HISTORY)
         self._movement_payloads: OrderedDict[str, dict[str, Any]] = OrderedDict()
+        self._live_replay_payloads: OrderedDict[str, dict[str, Any]] = OrderedDict()
         self._subscribers: list[queue.Queue[Any]] = []
         self._seq = 0
         self._closed = False
@@ -73,6 +75,12 @@ class DashboardHub:
                 "battle_id": None,
                 "status": "idle",
                 "reason": None,
+            },
+            "live_replay": {
+                "battle_id": None,
+                "status": "idle",
+                "reason": None,
+                "provenance": "unavailable",
             },
         }
 
@@ -147,6 +155,31 @@ class DashboardHub:
                 ("movement", {"status": status_copy, "payload": payload})
             )
 
+    def publish_live_replay(
+        self,
+        status: dict[str, Any],
+        payload: dict[str, Any] | None = None,
+    ) -> None:
+        """Cache the latest visibility-gated live replay and notify clients."""
+        status_copy = dict(status)
+        with self._lock:
+            if self._closed:
+                return
+            battle_id = status_copy.get("battle_id")
+            if payload is not None and battle_id:
+                self._live_replay_payloads[str(battle_id)] = payload
+                self._live_replay_payloads.move_to_end(str(battle_id))
+                while len(self._live_replay_payloads) > MAX_LIVE_REPLAY_PAYLOADS:
+                    self._live_replay_payloads.popitem(last=False)
+            self._state = {
+                **self._state,
+                "live_replay": status_copy,
+                "server_time": iso_utc(utc_now()),
+            }
+            # Keep large trajectory arrays out of SSE. Clients fetch the latest
+            # snapshot from /api/live-replay after this lightweight notification.
+            self._broadcast_locked(("live_replay", {"status": status_copy}))
+
     # ------------------------------------------------------------------- read
     @property
     def closed(self) -> bool:
@@ -202,6 +235,28 @@ class DashboardHub:
                 "reason": None
                 if battle_id is None
                 else "для этого боя в дашборде нет данных о движении",
+                "provenance": "unavailable",
+            }
+
+    def get_live_replay(self, *, battle_id: str | None = None) -> dict[str, Any]:
+        with self._lock:
+            status = dict(self._state.get("live_replay") or {})
+            if battle_id is None:
+                battle_id = status.get("battle_id")
+            if battle_id is not None:
+                payload = self._live_replay_payloads.get(str(battle_id))
+                if payload is not None:
+                    return payload
+            if (
+                battle_id is not None
+                and status.get("battle_id") == battle_id
+                and status.get("status") not in (None, "idle")
+            ):
+                return status
+            return {
+                "battle_id": battle_id,
+                "status": "idle" if battle_id is None else "unavailable",
+                "reason": None if battle_id is None else "для этого боя нет live-данных реплея",
                 "provenance": "unavailable",
             }
 
@@ -364,6 +419,11 @@ class _DashboardHandler(BaseHTTPRequestHandler):
             battle_id = values[0] if values else None
             self._send_json(200, hub.get_movement(battle_id=battle_id))
             return
+        if path == "/api/live-replay":
+            values = query.get("battle_id")
+            battle_id = values[0] if values else None
+            self._send_json(200, hub.get_live_replay(battle_id=battle_id))
+            return
         if path == "/api/stream":
             self._stream_sse(query)
             return
@@ -420,7 +480,7 @@ class _DashboardHandler(BaseHTTPRequestHandler):
                 kind, payload = item
                 if kind == "event":
                     self._write_sse("event", payload, event_id=payload.get("seq"))
-                elif kind in ("state", "snapshot", "movement"):
+                elif kind in ("state", "snapshot", "movement", "live_replay"):
                     self._write_sse(kind, payload)
                 last_keepalive = time.monotonic()
             try:
@@ -561,6 +621,11 @@ class LiveDashboard:
         self, status: dict[str, Any], payload: dict[str, Any] | None = None
     ) -> None:
         self.hub.publish_movement(status, payload)
+
+    def publish_live_replay(
+        self, status: dict[str, Any], payload: dict[str, Any] | None = None
+    ) -> None:
+        self.hub.publish_live_replay(status, payload)
 
     def __enter__(self) -> "LiveDashboard":
         self.start()

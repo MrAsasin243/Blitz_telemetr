@@ -195,6 +195,41 @@
   }
 
   .movement-panel { margin-top: 16px; }
+
+  .live-replay-panel { margin-top: 16px; }
+  .lr-layout { margin-top: 14px; display: grid; grid-template-columns: minmax(280px, 1.15fr) minmax(300px, .85fr); gap: 18px; align-items: start; }
+  .lr-map-wrap { position: relative; width: 100%; aspect-ratio: 1 / 1; min-width: 0; max-height: 680px; background: #080f1c; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  #lr-canvas { display: block; width: 100%; height: 100%; }
+  .lr-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; background: rgba(8, 12, 24, .72); }
+  .lr-overlay[hidden] { display: none; }
+  .lr-overlay-title { font-weight: 650; margin-bottom: 6px; }
+  .lr-overlay-text { max-width: 340px; color: var(--muted); font-size: 12.5px; white-space: pre-line; }
+  .lr-side { min-width: 0; }
+  .lr-status { color: var(--muted); font-size: 12.5px; margin-bottom: 10px; }
+  .lr-toolbar { display: flex; align-items: center; gap: 10px; margin: 10px 0; flex-wrap: wrap; color: var(--muted); font-size: 12px; }
+  .lr-toolbar select { min-width: 210px; max-width: 100%; padding: 7px 9px; color: var(--text); background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; font: inherit; }
+  .lr-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .lr-stat { min-width: 0; padding: 8px 10px; border: 1px solid var(--border-soft); border-radius: 9px; background: rgba(10, 15, 29, .45); }
+  .lr-stat-label { color: var(--faint); font-size: 10px; text-transform: uppercase; letter-spacing: .05em; }
+  .lr-stat-value { font: 12px var(--mono); overflow-wrap: anywhere; margin-top: 2px; }
+  .lr-legend { display: flex; flex-wrap: wrap; gap: 10px 14px; margin: 11px 0; color: var(--muted); font-size: 11px; }
+  .lr-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+  .lr-legend-line { width: 17px; height: 3px; border-radius: 2px; display: inline-block; }
+  .lr-actions-wrap { margin-top: 13px; }
+  .lr-actions-head { color: var(--faint); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+  .lr-actions { max-height: 360px; overflow: auto; border: 1px solid var(--border-soft); border-radius: 10px; background: rgba(8, 12, 24, .42); }
+  .lr-action { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 8px; padding: 7px 9px; border-bottom: 1px solid var(--border-soft); font-size: 11.5px; line-height: 1.35; }
+  .lr-action:last-child { border-bottom: 0; }
+  .lr-action-time { color: var(--faint); font: 11px var(--mono); white-space: nowrap; }
+  .lr-action-text { color: #cbd7ed; overflow-wrap: anywhere; }
+  .lr-action-type { color: var(--cyan); font-weight: 650; }
+  .lr-action-type.damage { color: var(--amber); }
+  .lr-action-type.kill { color: var(--red); }
+  .lr-action-type.hit { color: var(--green); }
+  .lr-footnote { margin-top: 10px; color: var(--faint); font-size: 11.5px; line-height: 1.45; }
+  .lr-live-badge { color: var(--green); border-color: rgba(61, 220, 151, .35); }
+  @media (max-width: 1080px) { .lr-layout { grid-template-columns: 1fr; } .lr-map-wrap { max-width: 620px; margin: 0 auto; } }
+
   .mv-status-ready { color: var(--green); border-color: rgba(61, 220, 151, 0.35); }
   .mv-status-queued, .mv-status-decoding, .mv-status-pending { color: var(--amber); border-color: rgba(255, 183, 3, 0.35); }
   .mv-status-error { color: var(--red); border-color: rgba(255, 93, 115, 0.35); }
@@ -301,6 +336,90 @@
     .mv-info-grid { grid-template-columns: 1fr; }
     .events-meta { display: none; }
   }
+
+  /* Neutral graphite theme. The grayscale filter also catches legacy hard-coded accents. */
+  :root {
+    --bg: #111315;
+    --bg-soft: #191c1f;
+    --panel: #202327;
+    --panel-2: #292d32;
+    --border: #3a3f45;
+    --border-soft: #2c3136;
+    --text: #e4e6e9;
+    --muted: #a7adb5;
+    --faint: #7d858e;
+    --cyan: #c2c7ce;
+    --green: #b7bdc4;
+    --amber: #c1c3c6;
+    --red: #b6b9bd;
+    --purple: #aeb4bb;
+  }
+  html { filter: grayscale(1); }
+  body {
+    background: linear-gradient(180deg, #1a1d20 0%, #111315 70%);
+  }
+  .topbar { background: rgba(17, 19, 21, .94); }
+  .brand-mark {
+    background: linear-gradient(145deg, #555b62, #34393f);
+    box-shadow: none;
+    border: 1px solid #656c74;
+  }
+  .panel {
+    background: linear-gradient(180deg, rgba(39, 43, 48, .98), rgba(29, 32, 36, .98));
+    box-shadow: 0 8px 22px rgba(0, 0, 0, .22);
+  }
+  .field, .metric, .mv-info, .lr-stat { background: rgba(13, 15, 17, .42); }
+  .table-wrap, .lr-actions, .mv-event-list { background: rgba(12, 14, 16, .52); }
+  .lr-map-wrap, .mv-square { background: #15181b; }
+  .lr-action-text { color: #d0d4d9; }
+  .lr-action-type, .lr-action-type.damage, .lr-action-type.kill, .lr-action-type.hit { color: #c5cad0; }
+  .lr-live-badge, .mv-status-ready, .status-chip.active { color: #d0d4d9; border-color: #697078; }
+  .mv-filter.on, .mv-filter[data-category].on { color: #d4d8dd; border-color: #626970; background: rgba(185, 192, 199, .10); }
+  .event-badge, .phase-badge, .status-chip { filter: grayscale(1); }
+  #lr-marker-canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+</style>
+<style id="lr-map-zoom-styles">
+  #lr-map-wrap { position: relative; }
+  .lr-map-controls {
+    position: absolute;
+    z-index: 20;
+    top: 10px;
+    right: 10px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px;
+    border: 1px solid rgba(145, 153, 163, .32);
+    border-radius: 8px;
+    background: rgba(18, 21, 24, .88);
+    box-shadow: 0 3px 12px rgba(0, 0, 0, .28);
+    color: #d7dbe0;
+    font: 11px/1.2 Segoe UI, sans-serif;
+    pointer-events: auto;
+  }
+  .lr-map-controls button {
+    min-width: 29px;
+    height: 28px;
+    padding: 0 8px;
+    border: 1px solid #525960;
+    border-radius: 5px;
+    background: #292e33;
+    color: #e2e5e9;
+    font: 600 15px/1 Segoe UI, sans-serif;
+    cursor: pointer;
+  }
+  .lr-map-controls button:hover { background: #373d44; border-color: #7a838d; }
+  .lr-map-controls button:active { background: #202429; }
+  .lr-map-controls button:focus-visible { outline: 2px solid #aeb6bf; outline-offset: 2px; }
+  #lr-zoom-level { min-width: 56px; text-align: center; color: #b7bec7; font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
@@ -371,6 +490,61 @@
         </div>
       </article>
     </div>
+  </section>
+
+
+  <section class="panel live-replay-panel" id="live-replay-panel">
+    <div class="panel-head">
+      <div>
+        <div class="eyebrow">Live replay</div>
+        <h2>Траектории танков и история боевых действий</h2>
+      </div>
+      <div class="badges">
+        <span class="phase-badge" id="lr-status-badge">Ожидание</span>
+        <span class="status-chip" id="lr-provenance">provenance: unavailable</span>
+      </div>
+    </div>
+    <div class="lr-layout">
+      <div class="lr-map-wrap" id="lr-map-wrap">
+        <canvas id="lr-canvas" width="720" height="720" aria-label="Live trajectories of visible tanks in X/Z coordinates"></canvas>
+        <canvas id="lr-marker-canvas" width="720" height="720" aria-hidden="true"></canvas>
+        <div class="lr-map-controls" id="lr-map-controls" role="group" aria-label="Управление масштабом карты">
+          <button type="button" id="lr-zoom-out" title="Отдалить" aria-label="Отдалить">−</button>
+          <span id="lr-zoom-level" aria-live="polite">—</span>
+          <button type="button" id="lr-zoom-in" title="Приблизить" aria-label="Приблизить">+</button>
+          <button type="button" id="lr-zoom-reset" title="Сбросить масштаб и центр" aria-label="Сбросить масштаб">Сброс</button>
+        </div>
+        <div class="lr-overlay" id="lr-overlay">
+          <div class="lr-overlay-title" id="lr-overlay-title">Ожидание записи реплея</div>
+          <div class="lr-overlay-text" id="lr-overlay-text">После начала записи боя появятся наблюдаемые координаты машин. Противники отображаются только в подтверждённой видимости.</div>
+        </div>
+      </div>
+      <div class="lr-side">
+        <div class="lr-status" id="lr-status-text">Ожидание активного data.replay.</div>
+        <div class="lr-toolbar">
+          <label for="lr-tank-select">Отображать:</label>
+          <select id="lr-tank-select" aria-label="Выбор траектории танка">
+            <option value="all">Все видимые танки</option>
+          </select>
+        </div>
+        <div class="lr-stats">
+          <div class="lr-stat"><div class="lr-stat-label">Машин с треком</div><div class="lr-stat-value" id="lr-vehicles">—</div></div>
+          <div class="lr-stat"><div class="lr-stat-label">Кадров координат</div><div class="lr-stat-value" id="lr-points">—</div></div>
+          <div class="lr-stat"><div class="lr-stat-label">Пакетов записи</div><div class="lr-stat-value" id="lr-packets">—</div></div>
+          <div class="lr-stat"><div class="lr-stat-label">Боевых событий</div><div class="lr-stat-value" id="lr-action-total">—</div></div>
+        </div>
+        <div class="lr-legend">
+          <span class="lr-legend-item"><span class="lr-legend-line" style="background:#4cc9f0"></span>игрок</span>
+          <span class="lr-legend-item"><span class="lr-legend-line" style="background:#3ddc97"></span>союзники</span>
+          <span class="lr-legend-item"><span class="lr-legend-line" style="background:#ff687e"></span>видимые противники</span>
+        </div>
+        <div class="lr-actions-wrap">
+          <div class="lr-actions-head">История боевых действий <span class="muted" id="lr-action-count"></span></div>
+          <div class="lr-actions" id="lr-actions"><div class="empty">События появятся после получения пакетов реплея.</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="lr-footnote" id="lr-footnote">Источник: активный data.replay. Позиции строятся только по фактическим кадрам без интерполяции. Траектории противников разделяются на сегменты при потере видимости; скрытые координаты не публикуются.</div>
   </section>
 
   <section class="panel movement-panel" id="movement-panel">
@@ -459,7 +633,7 @@
 
   <footer>
     <span>Только наблюдаемые/производные данные из лога; неизвестные поля не подменяются.</span>
-    <span class="api-links">API: <a href="/api/state" target="_blank" rel="noopener">/api/state</a> · <a href="/api/events" target="_blank" rel="noopener">/api/events</a> · <a href="/api/snapshots" target="_blank" rel="noopener">/api/snapshots</a> · <a href="/api/movement" target="_blank" rel="noopener">/api/movement</a> · <code>/api/stream</code> (SSE)</span>
+    <span class="api-links">API: <a href="/api/state" target="_blank" rel="noopener">/api/state</a> · <a href="/api/events" target="_blank" rel="noopener">/api/events</a> · <a href="/api/snapshots" target="_blank" rel="noopener">/api/snapshots</a> · <a href="/api/movement" target="_blank" rel="noopener">/api/movement</a> · <a href="/api/live-replay" target="_blank" rel="noopener">/api/live-replay</a> · <code>/api/stream</code> (SSE)</span>
   </footer>
 </main>
 
@@ -478,6 +652,20 @@
     streamLive: false,
     syncingEvents: false,
     syncingState: false,
+    liveReplay: {
+      status: null,
+      statusKey: "",
+      battleId: null,
+      payload: null,
+      fetchedUpdatedAt: null,
+      fetching: false,
+      selectedEntity: "all",
+      actionsKey: "",
+      motion: Object.create(null),
+      trailAnimations: Object.create(null),
+      view: null,
+      animationFrame: 0,
+    },
     movement: {
       status: null,
       statusKey: "",
@@ -678,6 +866,671 @@
     set("lat-median", fmtMs(latency.median_ms));
     set("lat-p95", fmtMs(latency.p95_ms));
     set("lat-max", fmtMs(latency.max_ms));
+  }
+
+
+  // ------------------------------------------------------- live replay tracks
+  const LR_COLORS = { self: "#e0e3e7", ally: "#b8bec5", enemy: "#858d96" };
+
+
+  function sampleLiveMotion(motion, now) {
+    if (!motion) return null;
+    if (!motion.durationMs) return { x: motion.to.x, z: motion.to.z };
+    const raw = Math.max(0, Math.min(1, (now - motion.startedAt) / motion.durationMs));
+    // Smoothstep: zero velocity at both ends, with no jump when a new sample arrives.
+    const eased = raw * raw * (3 - 2 * raw);
+    return {
+      x: motion.from.x + (motion.to.x - motion.from.x) * eased,
+      z: motion.from.z + (motion.to.z - motion.from.z) * eased,
+    };
+  }
+
+  function updateLiveTrailMotion(previousPayload, nextPayload, now) {
+    const live = app.liveReplay;
+    const previousTracks = previousPayload && previousPayload.tracks || {};
+    const nextTracks = nextPayload && nextPayload.tracks || {};
+    const animations = Object.create(null);
+    for (const [id, track] of Object.entries(nextTracks)) {
+      const segments = Array.isArray(track.segments) ? track.segments : [];
+      const oldSegments = previousTracks[id] && Array.isArray(previousTracks[id].segments)
+        ? previousTracks[id].segments : [];
+      for (let index = 0; index < segments.length; index += 1) {
+        const segment = segments[index];
+        if (!Array.isArray(segment) || !segment.length) continue;
+        const oldSegment = oldSegments[index];
+        const oldLast = oldSegment && oldSegment.length ? oldSegment[oldSegment.length - 1] : null;
+        const cutoffTime = oldLast ? Number(oldLast[0]) : null;
+        const newPoints = cutoffTime === null
+          ? segment
+          : segment.filter(point => Number(point[0]) > cutoffTime);
+        if (!newPoints.length) continue;
+        const points = oldLast ? [oldLast, ...newPoints] : newPoints;
+        const firstTime = Number(points[0][0]);
+        const lastTime = Number(points[points.length - 1][0]);
+        const gameDelta = Number.isFinite(firstTime) && Number.isFinite(lastTime)
+          ? Math.max(0, lastTime - firstTime) : 0;
+        animations[id + ":" + index] = {
+          entityId: String(id), relation: track.relation, points, cutoffTime,
+          startedAt: now,
+          durationMs: Math.max(140, Math.min(680, (gameDelta || 0.3) * 1000)),
+        };
+      }
+    }
+    live.trailAnimations = animations;
+  }
+
+  function updateLiveVehicleMotion(previousPayload, nextPayload) {
+    const live = app.liveReplay;
+    const now = performance.now();
+    updateLiveTrailMotion(previousPayload, nextPayload, now);
+    const previous = new Map((previousPayload && previousPayload.vehicles || []).map(v => [String(v.entity_id), v]));
+    const nextVehicles = Array.isArray(nextPayload.vehicles) ? nextPayload.vehicles : [];
+    const seen = new Set();
+    for (const vehicle of nextVehicles) {
+      const id = String(vehicle.entity_id);
+      if (!vehicle.exposed || !vehicle.position || !Number.isFinite(vehicle.position.x) || !Number.isFinite(vehicle.position.z)) {
+        // In particular, drop an enemy marker immediately when visibility is lost.
+        delete live.motion[id];
+        continue;
+      }
+      seen.add(id);
+      const target = { x: Number(vehicle.position.x), z: Number(vehicle.position.z) };
+      const oldVehicle = previous.get(id);
+      const oldMotion = live.motion[id];
+      const sampled = oldMotion ? sampleLiveMotion(oldMotion, now) : null;
+      const oldPosition = oldVehicle && oldVehicle.exposed && oldVehicle.position
+        ? { x: Number(oldVehicle.position.x), z: Number(oldVehicle.position.z) }
+        : null;
+      const from = sampled || oldPosition || target;
+      const distance = Math.hypot(target.x - from.x, target.z - from.z);
+      const oldTime = oldVehicle && oldVehicle.position ? Number(oldVehicle.position.time) : NaN;
+      const newTime = Number(vehicle.position.time);
+      const gameDelta = Number.isFinite(oldTime) && Number.isFinite(newTime) ? newTime - oldTime : 0.45;
+      const durationMs = distance < 0.01 ? 0 : Math.max(140, Math.min(680, (gameDelta > 0 ? gameDelta : 0.45) * 1000));
+      live.motion[id] = { from, to: target, startedAt: now, durationMs };
+    }
+    for (const id of Object.keys(live.motion)) {
+      if (!seen.has(id)) delete live.motion[id];
+    }
+    if (!live.animationFrame) {
+      live.animationFrame = requestAnimationFrame(animateLiveVehicleOverlay);
+    }
+  }
+
+  function liveMarkerCanvasMetrics() {
+    const canvas = byId("lr-marker-canvas");
+    if (!canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const ratio = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+    const width = Math.round(rect.width * ratio);
+    const height = Math.round(rect.height * ratio);
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    return { ctx, width: rect.width, height: rect.height };
+  }
+
+  function drawLiveVehicleOverlay() {
+    const metrics = liveMarkerCanvasMetrics();
+    if (!metrics) return;
+    const { ctx, width, height } = metrics;
+    ctx.clearRect(0, 0, width, height);
+    const live = app.liveReplay;
+    const payload = live.payload;
+    const view = live.view;
+    if (!payload || !view || document.hidden) return;
+    const selected = live.selectedEntity;
+    const now = performance.now();
+
+    // Reveal the new tail of each already visibility-gated segment independently.
+    // Segments are never joined across a visibility gap.
+    for (const animation of Object.values(live.trailAnimations || {})) {
+      if (selected !== "all" && String(animation.entityId) !== String(selected)) continue;
+      const points = animation.points || [];
+      if (!points.length) continue;
+      const raw = animation.durationMs
+        ? Math.max(0, Math.min(1, (now - animation.startedAt) / animation.durationMs)) : 1;
+      const progress = raw * raw * (3 - 2 * raw);
+      const firstTime = Number(points[0][0]);
+      const lastTime = Number(points[points.length - 1][0]);
+      const visibleUntil = firstTime + (lastTime - firstTime) * progress;
+      const visiblePoints = [];
+      let previousPoint = null;
+      for (const point of points) {
+        const pointTime = Number(point[0]);
+        if (pointTime <= visibleUntil) {
+          visiblePoints.push(point);
+          previousPoint = point;
+          continue;
+        }
+        if (previousPoint && pointTime > Number(previousPoint[0]) && visibleUntil > Number(previousPoint[0])) {
+          const fraction = Math.max(0, Math.min(1, (visibleUntil - Number(previousPoint[0])) / (pointTime - Number(previousPoint[0]))));
+          visiblePoints.push([
+            visibleUntil,
+            Number(previousPoint[1]) + (Number(point[1]) - Number(previousPoint[1])) * fraction,
+            Number(previousPoint[2]) + (Number(point[2]) - Number(previousPoint[2])) * fraction,
+            Number(previousPoint[3]) + (Number(point[3]) - Number(previousPoint[3])) * fraction,
+          ]);
+        }
+        break;
+      }
+      if (!visiblePoints.length) visiblePoints.push(points[0]);
+      const color = LR_COLORS[animation.relation] || "#aeb4bb";
+      if (visiblePoints.length === 1) {
+        const p = view.mapPoint(Number(visiblePoints[0][1]), Number(visiblePoints[0][3]));
+        ctx.beginPath(); ctx.arc(p.x, p.y, 2.4, 0, Math.PI * 2);
+        ctx.fillStyle = color; ctx.fill();
+      } else {
+        ctx.beginPath();
+        visiblePoints.forEach((point, index) => {
+          const p = view.mapPoint(Number(point[1]), Number(point[3]));
+          if (index === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+        });
+        ctx.strokeStyle = color;
+        ctx.lineWidth = selected === "all" ? 2.2 : 3.2;
+        ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.stroke();
+      }
+    }
+
+    // Current markers are smoothed separately and are removed immediately when visibility is lost.
+    for (const vehicle of (payload.vehicles || [])) {
+      if (selected !== "all" && String(vehicle.entity_id) !== String(selected)) continue;
+      if (!vehicle.exposed || !vehicle.position) continue;
+      const position = sampleLiveMotion(live.motion[String(vehicle.entity_id)], now)
+        || { x: Number(vehicle.position.x), z: Number(vehicle.position.z) };
+      const point = view.mapPoint(position.x, position.z);
+      const color = LR_COLORS[vehicle.relation] || "#aeb4bb";
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, vehicle.relation === "self" ? 6.5 : 5.2, 0, Math.PI * 2);
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = "rgba(238, 240, 242, .92)";
+      ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+  }
+
+  function animateLiveVehicleOverlay() {
+    const live = app.liveReplay;
+    live.animationFrame = 0;
+    if (!document.hidden) drawLiveVehicleOverlay();
+    const now = performance.now();
+    const markerMoving = Object.values(live.motion).some(
+      motion => motion.durationMs > 0 && now < motion.startedAt + motion.durationMs
+    );
+    const trailMoving = Object.values(live.trailAnimations || {}).some(
+      animation => now < animation.startedAt + animation.durationMs
+    );
+    if (markerMoving || trailMoving) {
+      live.animationFrame = requestAnimationFrame(animateLiveVehicleOverlay);
+    } else if (Object.keys(live.trailAnimations || {}).length) {
+      live.trailAnimations = Object.create(null);
+      drawLiveReplay();
+    }
+  }
+
+  function fmtReplayClock(value) {
+    const seconds = Number(value);
+    if (!Number.isFinite(seconds)) return "—";
+    const total = Math.max(0, Math.floor(seconds));
+    return Math.floor(total / 60) + ":" + padNumber(total % 60);
+  }
+
+  function liveTrackEntries() {
+    const tracks = app.liveReplay.payload && app.liveReplay.payload.tracks;
+    if (!tracks || typeof tracks !== "object") return [];
+    return Object.entries(tracks).filter(([, track]) => track && Number(track.point_count) > 0);
+  }
+
+  function populateLiveTankSelect() {
+    const select = byId("lr-tank-select");
+    if (!select) return;
+    const current = app.liveReplay.selectedEntity;
+    const entries = liveTrackEntries();
+    const optionKey = entries.map(([id, track]) => [id, track.nickname || "", track.relation_label || track.relation || ""].join(":")).join("|");
+    app.liveReplay.selectedEntity = (current === "all" || entries.some(([id]) => String(id) === String(current))) ? current : "all";
+    if (select.dataset.optionsKey === optionKey) {
+      if (select.value !== app.liveReplay.selectedEntity) select.value = app.liveReplay.selectedEntity;
+      return;
+    }
+    select.dataset.optionsKey = optionKey;
+    select.replaceChildren();
+    const all = document.createElement("option");
+    all.value = "all";
+    all.textContent = "Все видимые танки";
+    select.appendChild(all);
+    for (const [id, track] of entries) {
+      const option = document.createElement("option");
+      option.value = String(id);
+      option.textContent = (track.nickname || ("#" + id)) + " · " + (track.relation_label || track.relation || "машина");
+      select.appendChild(option);
+    }
+    app.liveReplay.selectedEntity = (current === "all" || entries.some(([id]) => String(id) === String(current))) ? current : "all";
+    select.value = app.liveReplay.selectedEntity;
+  }
+
+  function liveCanvasMetrics() {
+    const canvas = byId("lr-canvas");
+    if (!canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const ratio = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+    const w = Math.round(rect.width * ratio);
+    const h = Math.round(rect.height * ratio);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    return { canvas, ctx, width: rect.width, height: rect.height };
+  }
+
+  function drawLiveReplay() {
+    app.liveReplay.view = null;
+    const metrics = liveCanvasMetrics();
+    if (!metrics) return;
+    const { ctx, width, height } = metrics;
+    const payload = app.liveReplay.payload;
+    ctx.clearRect(0, 0, width, height);
+    ctx.fillStyle = "#080f1c";
+    ctx.fillRect(0, 0, width, height);
+    const selected = app.liveReplay.selectedEntity;
+    const allEntries = liveTrackEntries();
+    const entries = allEntries.filter(([id]) => selected === "all" || String(id) === String(selected));
+    const points = [];
+    const boundsPoints = [];
+    for (const [id, track] of allEntries) {
+      for (const segment of (track.segments || [])) {
+        for (const point of segment || []) {
+          if (!Array.isArray(point) || !Number.isFinite(point[1]) || !Number.isFinite(point[3])) continue;
+          boundsPoints.push(point);
+          if (selected === "all" || String(id) === String(selected)) points.push(point);
+        }
+      }
+    }
+    const overlay = byId("lr-overlay");
+    if (!payload || !points.length) {
+      if (overlay) overlay.hidden = false;
+      drawLiveVehicleOverlay();
+      return;
+    }
+    if (overlay) overlay.hidden = true;
+
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const point of boundsPoints) {
+      minX = Math.min(minX, point[1]); maxX = Math.max(maxX, point[1]);
+      minZ = Math.min(minZ, point[3]); maxZ = Math.max(maxZ, point[3]);
+    }
+
+    // Automatic extent is stable during the battle. Manual zoom is applied
+    // separately, so tracking updates do not fight the user's zoom choice.
+    const fixedMapSize = (value) => {
+      if (value <= 500) return 500;
+      if (value <= 1000) return 1000;
+      if (value <= 1500) return 1500;
+      return Math.ceil(value / 500) * 500;
+    };
+    const clampLiveZoom = (value) => Math.min(4, Math.max(0.25, Number(value) || 1));
+    const battleKey = String(payload.battle_id || app.liveReplay.battleId || "");
+    let viewBox = app.liveReplay.viewBox;
+    if (!viewBox || viewBox.battleId !== battleKey) {
+      const anchorX = (minX + maxX) / 2;
+      const anchorZ = (minZ + maxZ) / 2;
+      const initialSpan = Math.max(maxX - minX, maxZ - minZ, 1);
+      viewBox = {
+        battleId: battleKey,
+        anchorX,
+        anchorZ,
+        centerX: anchorX,
+        centerZ: anchorZ,
+        size: fixedMapSize(initialSpan),
+        zoom: 1,
+      };
+      app.liveReplay.viewBox = viewBox;
+    } else {
+      if (!Number.isFinite(viewBox.anchorX)) viewBox.anchorX = viewBox.centerX;
+      if (!Number.isFinite(viewBox.anchorZ)) viewBox.anchorZ = viewBox.centerZ;
+      if (!Number.isFinite(viewBox.centerX)) viewBox.centerX = viewBox.anchorX;
+      if (!Number.isFinite(viewBox.centerZ)) viewBox.centerZ = viewBox.anchorZ;
+      viewBox.zoom = clampLiveZoom(viewBox.zoom);
+      const requiredSize = 2 * Math.max(
+        Math.abs(minX - viewBox.anchorX),
+        Math.abs(maxX - viewBox.anchorX),
+        Math.abs(minZ - viewBox.anchorZ),
+        Math.abs(maxZ - viewBox.anchorZ),
+      );
+      if (requiredSize > viewBox.size) {
+        const previousSize = viewBox.size;
+        const nextSize = fixedMapSize(requiredSize);
+        // Preserve the on-screen world span when the automatic extent grows.
+        viewBox.zoom = clampLiveZoom(viewBox.zoom * (nextSize / previousSize));
+        viewBox.size = nextSize;
+      }
+    }
+
+    viewBox.zoom = clampLiveZoom(viewBox.zoom);
+    const renderSize = viewBox.size / viewBox.zoom;
+    const pad = 38;
+    const scale = Math.min((width - 2 * pad) / renderSize, (height - 2 * pad) / renderSize);
+    const centerX = viewBox.centerX;
+    const centerZ = viewBox.centerZ;
+    const mapPoint = (x, z) => ({ x: width / 2 + (x - centerX) * scale, y: height / 2 - (z - centerZ) * scale });
+    app.liveReplay.view = { mapPoint, centerX, centerZ, scale, width, height, pad, renderSize };
+
+    const span = renderSize;
+    const gridStep = span > 700 ? 100 : span > 300 ? 50 : span > 120 ? 25 : span > 60 ? 10 : 5;
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(113, 139, 177, .13)";
+    ctx.fillStyle = "rgba(157, 177, 209, .55)";
+    ctx.font = "10px Cascadia Mono, Consolas, monospace";
+    const halfSize = renderSize / 2;
+    const left = centerX - halfSize;
+    const right = centerX + halfSize;
+    const bottom = centerZ - halfSize;
+    const top = centerZ + halfSize;
+    for (let x = Math.ceil(left / gridStep) * gridStep; x <= right; x += gridStep) {
+      const p = mapPoint(x, 0);
+      ctx.beginPath(); ctx.moveTo(p.x, pad); ctx.lineTo(p.x, height - pad); ctx.stroke();
+      if (p.x > 8 && p.x < width - 8) ctx.fillText(String(x), p.x + 3, height - 12);
+    }
+    for (let z = Math.ceil(bottom / gridStep) * gridStep; z <= top; z += gridStep) {
+      const p = mapPoint(0, z);
+      ctx.beginPath(); ctx.moveTo(pad, p.y); ctx.lineTo(width - pad, p.y); ctx.stroke();
+      if (p.y > 10 && p.y < height - 8) ctx.fillText(String(z), 6, p.y - 3);
+    }
+    const origin = mapPoint(0, 0);
+    if (origin.x >= pad && origin.x <= width - pad) {
+      ctx.strokeStyle = "rgba(76, 201, 240, .28)";
+      ctx.beginPath(); ctx.moveTo(origin.x, pad); ctx.lineTo(origin.x, height - pad); ctx.stroke();
+    }
+    if (origin.y >= pad && origin.y <= height - pad) {
+      ctx.strokeStyle = "rgba(76, 201, 240, .28)";
+      ctx.beginPath(); ctx.moveTo(pad, origin.y); ctx.lineTo(width - pad, origin.y); ctx.stroke();
+    }
+    ctx.fillStyle = "#8292b2";
+    ctx.fillText("X →", width - 34, height - 9);
+    ctx.fillText("Z ↑", 7, 13);
+    ctx.textAlign = "right";
+    ctx.fillText("Масштаб: " + Math.round(renderSize), width - 8, 13);
+    ctx.textAlign = "left";
+    const zoomLabel = byId("lr-zoom-level");
+    if (zoomLabel) zoomLabel.textContent = Math.round(renderSize) + " ед.";
+
+    const vehicles = Array.isArray(payload.vehicles) ? payload.vehicles : [];
+    for (const [id, track] of entries) {
+      const color = LR_COLORS[track.relation] || "#a9b5cb";
+      const currentVehicle = vehicles.find(item => String(item.entity_id) === String(id));
+      const visibleNow = Boolean(currentVehicle && currentVehicle.exposed && currentVehicle.position);
+      const isSelected = selected !== "all";
+      const segments = track.segments || [];
+      for (let segmentIndex = 0; segmentIndex < segments.length; segmentIndex += 1) {
+        const segment = segments[segmentIndex];
+        if (!Array.isArray(segment) || !segment.length) continue;
+        const animation = app.liveReplay.trailAnimations[id + ":" + segmentIndex];
+        const stableSegment = animation
+          ? (animation.cutoffTime === null ? [] : segment.filter(point => Number(point[0]) <= animation.cutoffTime))
+          : segment;
+        if (!stableSegment.length) continue;
+        ctx.beginPath();
+        stableSegment.forEach((point, index) => {
+          const p = mapPoint(point[1], point[3]);
+          if (index === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+        });
+        ctx.strokeStyle = color;
+        ctx.globalAlpha = isSelected ? 1 : .78;
+        ctx.lineWidth = isSelected ? 3.2 : 2.1;
+        ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.stroke();
+      }
+      const lastSegment = segments.filter(s => Array.isArray(s) && s.length).slice(-1)[0];
+      const lastSegmentIndex = segments.length - 1;
+      const lastAnimation = app.liveReplay.trailAnimations[id + ":" + lastSegmentIndex];
+      const stableLastSegment = lastSegment && lastAnimation
+        ? (lastAnimation.cutoffTime === null ? [] : lastSegment.filter(point => Number(point[0]) <= lastAnimation.cutoffTime))
+        : lastSegment;
+      if (stableLastSegment && stableLastSegment.length) {
+        const last = stableLastSegment[stableLastSegment.length - 1];
+        const p = mapPoint(last[1], last[3]);
+        ctx.globalAlpha = 1;
+        ctx.beginPath(); ctx.arc(p.x, p.y, isSelected ? 5 : 3.5, 0, Math.PI * 2);
+        ctx.fillStyle = color; ctx.fill();
+        ctx.font = "11px Segoe UI, sans-serif";
+        ctx.fillStyle = "#e8eefb";
+        const lastLabel = (track.nickname || ("#" + id)) + (track.relation === "enemy" && !visibleNow ? " · последняя видимость" : "");
+        ctx.fillText(lastLabel, p.x + 7, p.y - 7);
+      }
+    }
+
+    // Moving vehicle markers are painted on a lightweight overlay canvas.
+    // The historical trajectory below remains the exact observed point stream.
+    ctx.globalAlpha = 1;
+    drawLiveVehicleOverlay();
+  }
+
+  function setLiveMapZoom(nextZoom, clientX = null, clientY = null) {
+    const viewBox = app.liveReplay.viewBox;
+    const view = app.liveReplay.view;
+    const canvas = byId("lr-canvas");
+    if (!viewBox || !view || !canvas || !Number.isFinite(view.scale) || view.scale <= 0) return;
+
+    const zoom = Math.min(4, Math.max(0.25, Number(nextZoom) || 1));
+    if (Math.abs(zoom - viewBox.zoom) < 0.0001) return;
+
+    // When the wheel is used, keep the world point under the pointer fixed.
+    if (Number.isFinite(clientX) && Number.isFinite(clientY)) {
+      const rect = canvas.getBoundingClientRect();
+      const localX = Math.max(0, Math.min(view.width, clientX - rect.left));
+      const localY = Math.max(0, Math.min(view.height, clientY - rect.top));
+      const worldX = view.centerX + (localX - view.width / 2) / view.scale;
+      const worldZ = view.centerZ - (localY - view.height / 2) / view.scale;
+      const nextRenderSize = viewBox.size / zoom;
+      const nextScale = Math.min(
+        (view.width - 2 * view.pad) / nextRenderSize,
+        (view.height - 2 * view.pad) / nextRenderSize,
+      );
+      viewBox.centerX = worldX - (localX - view.width / 2) / nextScale;
+      viewBox.centerZ = worldZ + (localY - view.height / 2) / nextScale;
+    }
+
+    viewBox.zoom = zoom;
+    drawLiveReplay();
+  }
+
+  function resetLiveMapZoom() {
+    const viewBox = app.liveReplay.viewBox;
+    if (!viewBox) return;
+    viewBox.zoom = 1;
+    viewBox.centerX = viewBox.anchorX;
+    viewBox.centerZ = viewBox.anchorZ;
+    drawLiveReplay();
+  }
+
+  function liveActionDescription(action) {
+    const actor = action.actor || "Неизвестный игрок";
+    const target = action.target ? " → " + action.target : "";
+    const details = action.details || {};
+    switch (action.type) {
+      case "shot": return actor + " — выстрел";
+      case "hit": return actor + target + " — попадание";
+      case "damage": return actor + target + " — урон " + (details.damage ?? "?") + " HP";
+      case "kill": return actor + target + " — уничтожение";
+      case "battle_end": return "Бой завершён · " + (details.winner_label || "победитель неизвестен");
+      default: return actor + target + " · " + (action.type || "событие");
+    }
+  }
+
+  function renderLiveActions() {
+    const payload = app.liveReplay.payload;
+    const list = byId("lr-actions");
+    if (!list) return;
+    const actions = payload && Array.isArray(payload.actions) ? payload.actions : [];
+    const last = actions.length ? actions[actions.length - 1] : null;
+    const total = payload && payload.action_summary ? payload.action_summary.total : actions.length;
+    const key = [payload && payload.battle_id || "", total, actions.length, last ? last.time : "", last ? last.packet_index : "", last ? last.type : ""].join("|");
+    if (app.liveReplay.actionsKey === key) return;
+    app.liveReplay.actionsKey = key;
+    list.replaceChildren();
+    const recent = actions.slice(-300).reverse();
+    if (!recent.length) {
+      list.appendChild(node("div", "empty", "Боевые события пока не обнаружены."));
+    } else {
+      for (const action of recent) {
+        const row = node("div", "lr-action");
+        row.appendChild(node("span", "lr-action-time", fmtReplayClock(action.time)));
+        const text = node("div", "lr-action-text");
+        const kind = node("span", "lr-action-type " + (action.type || ""), String(action.type || "event").toUpperCase());
+        text.append(kind, document.createTextNode(" · " + liveActionDescription(action)));
+        row.appendChild(text);
+        list.appendChild(row);
+      }
+    }
+    byId("lr-action-count").textContent = total === undefined ? "" : "· " + total + " всего";
+  }
+
+  function renderLiveReplay(drawMap = true) {
+    const state = app.liveReplay.status || { status: "idle" };
+    const payload = app.liveReplay.payload;
+    const status = state.status || "idle";
+    const labels = {
+      idle: "Ожидание", waiting_for_recording: "Ожидание записи", waiting_for_header: "Заголовок",
+      waiting_for_packets: "Ожидание пакетов", waiting_for_player_identity: "Ожидание игрока",
+      live: "LIVE", ready: "Сохранено", unavailable: "Недоступно", error: "Ошибка",
+    };
+    byId("lr-status-badge").textContent = labels[status] || status;
+    byId("lr-status-badge").className = "phase-badge" + (status === "live" || status === "ready" ? " lr-live-badge" : "");
+    byId("lr-provenance").textContent = "provenance: " + (state.provenance || (payload && payload.provenance) || "unavailable");
+    const overlay = byId("lr-overlay");
+    const hasTracks = Boolean(payload && Object.values(payload.tracks || {}).some(track => Number(track.point_count) > 0));
+    if (hasTracks) {
+      overlay.hidden = true;
+      byId("lr-status-text").textContent = status === "ready"
+        ? "Бой завершён. Итоговые live-треки и история сохранены в каталоге боя."
+        : "Координаты обновляются по мере поступления полных пакетов активного реплея.";
+      byId("lr-footnote").textContent = "Источник: активный data.replay (live_replay_recording). Линии трека строятся по фактическим кадрам без изменения данных. Текущий маркер плавно анимируется между двумя полученными кадрами только для отображения. Противники — только в подтверждённых интервалах видимости; разрывы не соединяются.";
+      const allTracks = Object.values(payload.tracks || {});
+      const tracked = allTracks.filter(t => Number(t.point_count) > 0).length;
+      byId("lr-vehicles").textContent = String(tracked) + " / " + allTracks.length;
+      byId("lr-points").textContent = String(payload.total_track_points ?? "—");
+      byId("lr-packets").textContent = String((payload.stats || {}).packet_count ?? state.packet_count ?? "—");
+      byId("lr-action-total").textContent = String((payload.action_summary || {}).total ?? (payload.actions || []).length);
+      populateLiveTankSelect();
+    } else {
+      overlay.hidden = false;
+      const title = status === "error" ? "Ошибка чтения реплея" : status === "unavailable" ? "Live-трек недоступен" : "Ожидание координат";
+      byId("lr-overlay-title").textContent = title;
+      byId("lr-overlay-text").textContent = state.reason || "Когда клиент начнёт запись data.replay, здесь появятся траектории доступных машин.";
+      byId("lr-status-text").textContent = state.reason || "Ожидание данных активного реплея.";
+      byId("lr-footnote").textContent = "Координаты не извлекаются из диагностического лога. Требуется активная запись recording_*.tbreplay/data.replay.";
+      byId("lr-vehicles").textContent = "—";
+      byId("lr-points").textContent = "—";
+      byId("lr-packets").textContent = String(state.packet_count ?? "—");
+      byId("lr-action-total").textContent = "—";
+      populateLiveTankSelect();
+    }
+    renderLiveActions();
+    if (drawMap) drawLiveReplay();
+    else drawLiveVehicleOverlay();
+  }
+
+  function liveReplayStatusKey(status) {
+    if (!status || typeof status !== "object") return "none";
+    return [status.battle_id || "", status.status || "", status.updated_at || "", status.reason || "", status.point_count || 0].join("|");
+  }
+
+  function applyLiveReplayPayload(payload) {
+    if (!payload || typeof payload !== "object" || !payload.battle_id || !payload.tracks) return false;
+    const current = app.liveReplay;
+    const changed = !current.payload || current.payload.battle_id !== payload.battle_id || current.payload.generated_at !== payload.generated_at;
+    if (current.battleId !== payload.battle_id) {
+      current.selectedEntity = "all";
+      current.actionsKey = "";
+    }
+    updateLiveVehicleMotion(current.payload, payload);
+    current.battleId = payload.battle_id;
+    current.payload = payload;
+    current.fetchedUpdatedAt = (current.status && current.status.updated_at) || payload.generated_at;
+    if (changed) current.actionsKey = "";
+    return changed;
+  }
+
+  async function ensureLiveReplayPayload(force = false) {
+    const live = app.liveReplay;
+    const state = live.status;
+    if (!state || !state.battle_id || !["live", "ready"].includes(state.status)) return;
+    const version = state.updated_at || "";
+    if (!force && live.payload && live.payload.battle_id === state.battle_id && live.fetchedUpdatedAt === version) return;
+    if (live.fetching) return;
+    live.fetching = true;
+    const requestedBattle = state.battle_id;
+    try {
+      const response = await fetch("/api/live-replay?battle_id=" + encodeURIComponent(requestedBattle), { cache: "no-store" });
+      if (!response.ok) return;
+      const payload = await response.json();
+      if (payload && payload.battle_id === requestedBattle && payload.tracks) {
+        applyLiveReplayPayload(payload);
+        live.fetchedUpdatedAt = version || payload.generated_at;
+        renderLiveReplay();
+      }
+    } catch (error) {
+      /* the next state tick or SSE notification retries */
+    } finally {
+      live.fetching = false;
+    }
+  }
+
+  function handleLiveReplayStatus(status, force = false) {
+    if (!status || typeof status !== "object") return;
+    const live = app.liveReplay;
+    const key = liveReplayStatusKey(status);
+    const newBattle = live.battleId !== (status.battle_id || null);
+    if (newBattle) {
+      live.payload = null;
+      live.selectedEntity = "all";
+      live.actionsKey = "";
+      live.fetchedUpdatedAt = null;
+    }
+    live.battleId = status.battle_id || null;
+    live.status = status;
+    const changed = key !== live.statusKey;
+    live.statusKey = key;
+    if (newBattle || changed || force) renderLiveReplay(newBattle);
+    ensureLiveReplayPayload(newBattle || changed || force);
+  }
+
+  function applyLiveReplayEvent(message) {
+    if (!message || typeof message !== "object") return;
+    const status = message.status || message;
+    handleLiveReplayStatus(status, true);
+  }
+
+  function initLiveReplayControls() {
+    const select = byId("lr-tank-select");
+    if (select) select.addEventListener("change", () => {
+      app.liveReplay.selectedEntity = select.value || "all";
+      drawLiveReplay();
+    });
+    window.addEventListener("resize", drawLiveReplay);
+    const zoomIn = byId("lr-zoom-in");
+    const zoomOut = byId("lr-zoom-out");
+    const zoomReset = byId("lr-zoom-reset");
+    if (zoomIn) zoomIn.addEventListener("click", () => setLiveMapZoom((app.liveReplay.viewBox?.zoom || 1) * 1.25));
+    if (zoomOut) zoomOut.addEventListener("click", () => setLiveMapZoom((app.liveReplay.viewBox?.zoom || 1) / 1.25));
+    if (zoomReset) zoomReset.addEventListener("click", resetLiveMapZoom);
+
+    const wrap = byId("lr-map-wrap");
+    if (wrap) {
+      wrap.addEventListener("wheel", (event) => {
+        if (!app.liveReplay.view || !app.liveReplay.viewBox || !event.deltaY) return;
+        event.preventDefault();
+        const factor = Math.min(1.3, Math.max(0.7, Math.pow(1.0015, -event.deltaY)));
+        setLiveMapZoom((app.liveReplay.viewBox.zoom || 1) * factor, event.clientX, event.clientY);
+      }, { passive: false });
+    }
+    if (wrap && typeof ResizeObserver !== "undefined") {
+      const observer = new ResizeObserver(drawLiveReplay);
+      observer.observe(wrap);
+    }
   }
 
   // ----------------------------------------------------------- movement panel
@@ -1605,6 +2458,7 @@
     renderActivity(update);
     renderLatency(update);
     handleMovementStatus(update.movement);
+    handleLiveReplayStatus(update.live_replay);
   }
 
   function summarizeEvent(event) {
@@ -1835,6 +2689,9 @@
     source.addEventListener("movement", (message) => {
       try { applyMovementEvent(JSON.parse(message.data)); } catch (error) { /* ignore malformed frame */ }
     });
+    source.addEventListener("live_replay", (message) => {
+      try { applyLiveReplayEvent(JSON.parse(message.data)); } catch (error) { /* ignore malformed frame */ }
+    });
     source.onopen = () => {
       app.streamLive = true;
       setConnection("live", "LIVE");
@@ -1883,6 +2740,7 @@
   }
   tickClock();
   updateFreshness();
+  initLiveReplayControls();
   initMovementControls();
   setInterval(tickClock, 250);
   setInterval(() => {
@@ -1891,6 +2749,7 @@
       syncEvents();
       if (!app.streamLive) syncState();
       ensureMovementPayload();
+      ensureLiveReplayPayload();
     }
   }, 2000);
   document.addEventListener("visibilitychange", () => {
