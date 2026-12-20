@@ -1,0 +1,404 @@
+[
+  {
+    "id": 1,
+    "name": "karelia",
+    "localName": "17_karelia_ka/17_karelia_ka.sc2",
+    "name_ru": "Балтийский щит"
+  },
+  {
+    "id": 2,
+    "name": "desert_train",
+    "localName": "02_desert_train_dt/02_desert_train_dt.sc2",
+    "name_ru": "Эль-Аламейн"
+  },
+  {
+    "id": 3,
+    "name": "erlenberg",
+    "localName": "03_erlenberg_er/03_erlenberg_er.sc2",
+    "name_ru": "Миддлбург"
+  },
+  {
+    "id": 4,
+    "name": "karieri",
+    "localName": "23_karieri_kr/23_karieri_kr.sc2",
+    "name_ru": "Карьеры"
+  },
+  {
+    "id": 5,
+    "name": "amigosville",
+    "localName": "05_amigosville_am/05_amigosville_am.sc2",
+    "name_ru": "Протока"
+  },
+  {
+    "id": 6,
+    "name": "rudniki",
+    "localName": "06_rudniki_rd/06_rudniki_rd.sc2",
+    "name_ru": "Рудники"
+  },
+  {
+    "id": 7,
+    "name": "medvedkovo",
+    "localName": "04_medvedkovo_md/04_medvedkovo_md.sc2",
+    "name_ru": "Эшелон"
+  },
+  {
+    "id": 8,
+    "name": "fort",
+    "localName": "07_fort_ft/07_fort_ft.sc2",
+    "name_ru": "Форт"
+  },
+  {
+    "id": 9,
+    "name": "himmelsdorf",
+    "localName": "19_himmelsdorf_hm/19_himmelsdorf_hm.sc2",
+    "name_ru": "Химмельсдорф"
+  },
+  {
+    "id": 10,
+    "name": "mountain",
+    "localName": "21_mountain_mnt/21_mountain_mnt.sc2",
+    "name_ru": "Золотая долина"
+  },
+  {
+    "id": 11,
+    "name": "savanna",
+    "localName": "09_savanna_sv/09_savanna_sv.sc2",
+    "name_ru": "Горящие пески"
+  },
+  {
+    "id": 12,
+    "name": "plant",
+    "localName": "11_plant_pn/11_plant_pn.sc2",
+    "name_ru": "Промзона"
+  },
+  {
+    "id": 13,
+    "name": "idle",
+    "localName": "08_idle_id/08_idle_id.sc2",
+    "name_ru": "Юкон"
+  },
+  {
+    "id": 14,
+    "name": "holland",
+    "localName": "16_holland_hl/16_holland_hl.sc2",
+    "name_ru": "Молендейк"
+  },
+  {
+    "id": 15,
+    "name": "port",
+    "localName": "14_port_pt/14_port_pt.sc2",
+    "name_ru": "Порт"
+  },
+  {
+    "id": 19,
+    "name": "malinovka",
+    "localName": "12_malinovka_ma/12_malinovka_ma.sc2",
+    "name_ru": "Зимняя Малиновка"
+  },
+  {
+    "id": 20,
+    "name": "pliego",
+    "localName": "13_pliego_pl/13_pliego_pl.sc2",
+    "name_ru": "Кастилья"
+  },
+  {
+    "id": 21,
+    "name": "canal",
+    "localName": "18_canal_cn/18_canal_cn.sc2",
+    "name_ru": "Канал"
+  },
+  {
+    "id": 23,
+    "name": "italy",
+    "localName": "22_italy_it/22_italy_it.sc2",
+    "name_ru": "Виноградники"
+  },
+  {
+    "id": 25,
+    "name": "milbase",
+    "localName": "24_milibase_mlb/24_milibase_mlb.sc2",
+    "name_ru": "Восточная гавань"
+  },
+  {
+    "id": 26,
+    "name": "lagoon",
+    "localName": "15_lagoon_ln/15_lagoon_ln.sc2",
+    "name_ru": "Лагуна"
+  },
+  {
+    "id": 27,
+    "name": "canyon",
+    "localName": "25_canyon_ca/25_canyon_ca.sc2",
+    "name_ru": "Каньон"
+  },
+  {
+    "id": 30,
+    "name": "rock",
+    "localName": "28_rock_rc/28_rock_rc.sc2",
+    "name_ru": "Древние пирамиды"
+  },
+  {
+    "id": 31,
+    "name": "grossberg",
+    "localName": "30_grossberg_sh/30_grossberg_sh.sc2",
+    "name_ru": "Жемчужный город"
+  },
+  {
+    "id": 35,
+    "name": "skit",
+    "localName": "29_skit_sk/29_skit_sk.sc2",
+    "name_ru": "Морской рубеж"
+  },
+  {
+    "id": 38,
+    "name": "lumber",
+    "localName": "31_lumber_lm/31_lumber_lm.sc2",
+    "name_ru": "Альпенштадт"
+  },
+  {
+    "id": 39,
+    "name": "faust",
+    "localName": "32_faust_fa_night/32_faust_fa_night.sc2",
+    "name_ru": "Фауст"
+  },
+  {
+    "id": 40,
+    "name": "forgecity",
+    "localName": "34_forgecity_fc/34_forgecity_fc.sc2",
+    "name_ru": "Нью-Бэй"
+  },
+  {
+    "id": 42,
+    "name": "neptune",
+    "localName": "33_neptune_nt/33_neptune_nt.sc2",
+    "name_ru": "Нормандия"
+  },
+  {
+    "id": 43,
+    "name": "rift",
+    "localName": "35_rift_rt/35_rift_rt.sc2",
+    "name_ru": "Эллада"
+  },
+  {
+    "id": 44,
+    "name": "desert_train_02",
+    "localName": "02_desert_train_dt/02_desert_train_dt.sc2",
+    "name_ru": "Эль-Аламейн. Город"
+  },
+  {
+    "id": 45,
+    "name": "desert_train_03",
+    "localName": "02_desert_train_dt/02_desert_train_dt.sc2",
+    "name_ru": "Эль-Аламейн. Пустыня"
+  },
+  {
+    "id": 46,
+    "name": "medvedkovo_02",
+    "localName": "04_medvedkovo_md/04_medvedkovo_md.sc2",
+    "name_ru": "Эшелон. Поле"
+  },
+  {
+    "id": 47,
+    "name": "medvedkovo_03",
+    "localName": "04_medvedkovo_md/04_medvedkovo_md.sc2",
+    "name_ru": "Эшелон. Станция"
+  },
+  {
+    "id": 48,
+    "name": "amigosville_02",
+    "localName": "05_amigosville_am/05_amigosville_am.sc2",
+    "name_ru": "Протока. Мост"
+  },
+  {
+    "id": 49,
+    "name": "amigosville_03",
+    "localName": "05_amigosville_am/05_amigosville_am.sc2",
+    "name_ru": "Протока. Завод"
+  },
+  {
+    "id": 50,
+    "name": "milbase_02",
+    "localName": "24_milibase_mlb/24_milibase_mlb.sc2",
+    "name_ru": "Восточная гавань. Ямато"
+  },
+  {
+    "id": 51,
+    "name": "milbase_03",
+    "localName": "24_milibase_mlb/24_milibase_mlb.sc2",
+    "name_ru": "Восточная гавань. Поле"
+  },
+  {
+    "id": 52,
+    "name": "milbase_04",
+    "localName": "24_milibase_mlb/24_milibase_mlb.sc2",
+    "name_ru": "Восточная гавань. Центр"
+  },
+  {
+    "id": 53,
+    "name": "milbase_05",
+    "localName": "24_milibase_mlb/24_milibase_mlb.sc2",
+    "name_ru": "Восточная гавань. Док"
+  },
+  {
+    "id": 54,
+    "name": "erlenberg_01",
+    "localName": "03_erlenberg_er/03_erlenberg_er.sc2",
+    "name_ru": "Миддлбург. Город"
+  },
+  {
+    "id": 55,
+    "name": "erlenberg_02",
+    "localName": "03_erlenberg_er/03_erlenberg_er.sc2",
+    "name_ru": "Миддлбург. Гора"
+  },
+  {
+    "id": 56,
+    "name": "canal_01",
+    "localName": "18_canal_cn/18_canal_cn.sc2",
+    "name_ru": "Канал. Завод"
+  },
+  {
+    "id": 57,
+    "name": "lumber_01",
+    "localName": "31_lumber_lm/31_lumber_lm.sc2",
+    "name_ru": "Альпенштадт. Город"
+  },
+  {
+    "id": 58,
+    "name": "neptune_01",
+    "localName": "33_neptune_nt/33_neptune_nt.sc2",
+    "name_ru": "Нормандия. Холмы"
+  },
+  {
+    "id": 59,
+    "name": "neptune_02",
+    "localName": "33_neptune_nt/33_neptune_nt.sc2",
+    "name_ru": "Нормандия. Побережье"
+  },
+  {
+    "id": 60,
+    "name": "rudniki_01",
+    "localName": "06_rudniki_rd/06_rudniki_rd.sc2",
+    "name_ru": "Рудники. Гора"
+  },
+  {
+    "id": 61,
+    "name": "rudniki_02",
+    "localName": "06_rudniki_rd/06_rudniki_rd.sc2",
+    "name_ru": "Рудники. Деревня"
+  },
+  {
+    "id": 62,
+    "name": "rudniki_03",
+    "localName": "06_rudniki_rd/06_rudniki_rd.sc2",
+    "name_ru": "Рудники. Центр"
+  },
+  {
+    "id": 70,
+    "name": "moon",
+    "localName": "40_moon_mn/40_moon_mn.sc2",
+    "name_ru": "Море Спокойствия"
+  },
+  {
+    "id": 71,
+    "name": "holmeisk",
+    "localName": "26_holmeisk_hk/26_holmeisk_hk.sc2",
+    "name_ru": "Пустошь"
+  },
+  {
+    "id": 72,
+    "name": "iceworld",
+    "localName": "41_iceworld_ic/41_iceworld_ic.sc2",
+    "name_ru": "Эверфрост"
+  },
+  {
+    "id": 73,
+    "name": "glacier",
+    "localName": "42_glacier_gl/42_glacier_gl.sc2",
+    "name_ru": "Ледники"
+  },
+  {
+    "id": 74,
+    "name": "glacier_br",
+    "localName": "42_glacier_br/42_glacier_br.sc2",
+    "name_ru": "Арена чудес"
+  },
+  {
+    "id": 75,
+    "name": "mars",
+    "localName": "01_mars_mr/01_mars_mr.sc2",
+    "name_ru": "ПЭПТ"
+  },
+  {
+    "id": 76,
+    "name": "mars_br",
+    "localName": "01_mars_br/01_mars_br.sc2",
+    "name_ru": "Экстремальная арена"
+  },
+  {
+    "id": 77,
+    "name": "himmelsdorf_02",
+    "localName": "19_himmelsdorf_hm/19_himmelsdorf_hm.sc2",
+    "name_ru": "Химмельсдорф"
+  },
+  {
+    "id": 78,
+    "name": "himmelsdorf_03",
+    "localName": "19_himmelsdorf_hm/19_himmelsdorf_hm.sc2",
+    "name_ru": "Химмельсдорф. Станция"
+  },
+  {
+    "id": 79,
+    "name": "himmelsdorf_04",
+    "localName": "19_himmelsdorf_hm/19_himmelsdorf_hm.sc2",
+    "name_ru": "Химмельсдорф. Замок"
+  },
+  {
+    "id": 80,
+    "name": "mars_02",
+    "localName": "01_mars_mr/01_mars_mr.sc2",
+    "name_ru": "ПЭПТ. Блок #1"
+  },
+  {
+    "id": 81,
+    "name": "mars_03",
+    "localName": "01_mars_mr/01_mars_mr.sc2",
+    "name_ru": "ПЭПТ. Блок #2"
+  },
+  {
+    "id": 82,
+    "name": "glacier_02",
+    "localName": "42_glacier_gl/42_glacier_gl.sc2",
+    "name_ru": "Ледники. Деревня"
+  },
+  {
+    "id": 83,
+    "name": "glacier_03",
+    "localName": "42_glacier_gl/42_glacier_gl.sc2",
+    "name_ru": "Ледники. Гавань"
+  },
+  {
+    "id": 84,
+    "name": "cybermap",
+    "localName": "20_cybermap_cb/20_cybermap_cb.sc2",
+    "name_ru": "Стадион"
+  },
+  {
+    "id": 85,
+    "name": "rudnikiv2",
+    "localName": "06_rudnikiv2_rd/06_rudnikiv2_rd.sc2",
+    "name_ru": "Мраморные рудники"
+  },
+  {
+    "id": 86,
+    "name": "rudnikiv2_01",
+    "localName": "06_rudnikiv2_rd/06_rudnikiv2_rd.sc2",
+    "name_ru": "Мраморные рудники. Маяк"
+  },
+  {
+    "id": 87,
+    "name": "rudnikiv2_02",
+    "localName": "06_rudnikiv2_rd/06_rudnikiv2_rd.sc2",
+    "name_ru": "Мраморные рудники. Город"
+  }
+]
