@@ -1,0 +1,9 @@
+SYNTHETIC RENDERER EXAMPLE — NOT A WORLD OF TANKS BLITZ MAP
+
+These four files are synthetic illustrations of the new PNG/SVG rendering layer.
+The brown terrain is procedurally generated and the obstacle polygons are test
+shapes. They demonstrate PNG/SVG layering, obstacle fills/outlines, gray spawn
+markers, capture markers, and SVG vector background cells.
+
+They are NOT generated from 09_savanna_sv_full.glb, do not reflect Savanna object
+coordinates, and are not evidence of visual matching against image.png.
