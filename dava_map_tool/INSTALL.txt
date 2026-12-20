@@ -1,0 +1,5 @@
+1. Backup the existing dava_map_tool folder.
+2. Copy run.py into dava_map_tool/ and replace the old one.
+3. Copy minimap.py into dava_map_tool/.
+4. Keep convert.py, davaka.py, davaka2.py, heightmap.py, polygongroup.py and xform.py unchanged.
+5. Run: python run.py "PATH_TO_MAPS_ROOT"
