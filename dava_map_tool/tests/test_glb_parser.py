@@ -95,6 +95,32 @@ class GLBParserTests(unittest.TestCase):
             self.assertEqual(result.stats["terrain_nodes"], 1)
             self.assertEqual(result.stats["technical_nodes"], 1)
 
+
+    def test_numeric_supremacy_markers_keep_parent_world_transform(self):
+        # Same DAVA_Z_to_Y root rotation and marker transforms found in the Savanna GLB.
+        root_rotation = [-np.sin(np.pi / 4), 0.0, 0.0, np.cos(np.pi / 4)]
+        nodes = [
+            {"name": "DAVA_Z_to_Y", "rotation": root_rotation, "children": [1, 2, 3, 4]},
+            {"name": "Control1", "translation": [-89.7372665, 81.7105865, 40.9433517]},
+            {"name": "1.sc2", "translation": [-186.0, 176.6000061, 39.9930839], "extras": {"dava_id": 1721}},
+            {"name": "2.sc2", "translation": [-76.4, 66.5999985, 40.7648544], "extras": {"dava_id": 1722}},
+            {"name": "3.sc2", "translation": [64.1, -104.5999985, 37.1868401], "extras": {"dava_id": 1723}},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_glb(Path(tmp) / "capture_markers.glb", nodes, [], [[0, 0, 0]])
+            extracted = extract_obstacles(path, min_area=0)
+        controls = {m["name"]: m for m in extracted.markers if m["kind"] == "control"}
+        self.assertEqual(set(controls), {"Control1", "1.sc2", "2.sc2", "3.sc2"})
+        self.assertEqual(controls["Control1"]["mode"], "encounter")
+        for name, expected in {
+            "1.sc2": (-186.0, 176.6),
+            "2.sc2": (-76.4, 66.6),
+            "3.sc2": (64.1, -104.6),
+        }.items():
+            self.assertAlmostEqual(controls[name]["position"][0], expected[0], places=3)
+            self.assertAlmostEqual(controls[name]["position"][1], expected[1], places=3)
+            self.assertEqual(controls[name]["mode"], "supremacy")
+
     def test_hidden_states_are_optional(self):
         nodes = [{"name": "DestroyedHouse", "mesh": 0,
                   "extras": {"kind": "House", "hidden_state": True, "dava_id": 9}}]

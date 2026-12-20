@@ -65,7 +65,7 @@ class MinimapIntegrationTests(unittest.TestCase):
                     self.assertEqual(len(result), 2)
                     for mode in ("encounter", "supremacy"):
                         self.assertTrue(Path(base + "_minimap_" + mode + ".png").is_file())
-                        self.assertTrue(Path(base + "_minimap_" + mode + ".svg").is_file())
+                        self.assertTrue(Path(base + "_minimap_" + mode + ".html").is_file())
                     self.assertTrue(Path(base + "_minimap.png").is_file())
                     self.assertEqual(Image.open(base + "_minimap_encounter.png").size, (10,10))
                     metadata = json.loads(Path(base + "_dimensions.json").read_text(encoding="utf-8"))
@@ -156,11 +156,11 @@ class MinimapIntegrationTests(unittest.TestCase):
             self.assertEqual(exit_code, 0)
             for folder in folders:
                 base = folder / "arena"
-                for suffix in ("_minimap_encounter.png", "_minimap_encounter.svg",
-                               "_minimap_supremacy.png", "_minimap_supremacy.svg", "_report.txt"):
+                for suffix in ("_minimap_encounter.png", "_minimap_encounter.html",
+                               "_minimap_supremacy.png", "_minimap_supremacy.html", "_report.txt"):
                     self.assertTrue(Path(str(base)+suffix).is_file(), str(base)+suffix)
-            self.assertFalse((folders[0] / "arena_minimap_encounter.svg").samefile(
-                folders[1] / "arena_minimap_encounter.svg"))
+            self.assertFalse((folders[0] / "arena_minimap_encounter.html").samefile(
+                folders[1] / "arena_minimap_encounter.html"))
 
 
 if __name__ == "__main__":

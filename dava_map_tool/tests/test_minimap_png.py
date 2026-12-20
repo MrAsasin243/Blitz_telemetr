@@ -25,7 +25,7 @@ class PNGMinimapTests(unittest.TestCase):
             self.assertLess(abs(int(sample[0])-int(sample[1])), 40)
             self.assertLess(abs(int(sample[1])-int(sample[2])), 40)
 
-    def test_same_bounds_are_recorded_for_png_and_svg(self):
+    def test_same_bounds_are_recorded_for_png_and_html(self):
         with tempfile.TemporaryDirectory() as tmp:
             info = render_mode_minimap(str(Path(tmp)/"same"), np.zeros((10,10,3),dtype=np.uint8),
                                        (-2,4,8,14), [], [], pixels_per_meter=3)

@@ -97,6 +97,7 @@ class GlbBuilder:
 ZUP_TO_YUP = np.array([[1, 0, 0, 0], [0, 0, 1, 0], [0, -1, 0, 0], [0, 0, 0, 1]], float)
 SPAWN_RE = re.compile(r'^spawn', re.I)
 CONTROL_RE = re.compile(r'^control', re.I)
+NUMERIC_CONTROL_RE = re.compile(r'^(1|2|3)(?:\.sc2)?$', re.I)
 # разрушенные состояния объектов: State1, State2, ..., 'xxx_State1.sc2' (State0 - целый объект). Видимость там не в ro.flags, поэтому по имени.
 STATE_RE = re.compile(r'state\s*[1-9]\d*(\.sc2)?$', re.I)
 
@@ -285,6 +286,7 @@ def convert_scene(sc2, scg, folder, out_base, include_hidden=False, include_line
 
     landscape = None
     insts, points, borders = [], [], []
+    numeric_control_candidates = {}
 
     def walk(n, PM, PH=False):
         nonlocal landscape
@@ -321,12 +323,26 @@ def convert_scene(sc2, scg, folder, out_base, include_hidden=False, include_line
             if not visible and not include_hidden: rep['hidden_skipped'] += 1
             else: insts.append(dict(name=name, kind=kind, W=W, groups=batches, id=did, hidden=not visible))
         elif SPAWN_RE.match(name) or CONTROL_RE.match(name):
-            points.append(dict(name=name, kind='spawn' if SPAWN_RE.match(name) else 'control', W=W, id=did))
+            marker_kind = 'spawn' if SPAWN_RE.match(name) else 'control'
+            point = dict(name=name, kind=marker_kind, W=W, id=did)
+            if marker_kind == 'control':
+                point.update(mode='encounter', label=(re.findall(r'\d+', name)[-1] if re.findall(r'\d+', name) else ''))
+            points.append(point)
+        elif NUMERIC_CONTROL_RE.fullmatch(name):
+            numeric_control_candidates.setdefault(name[0], []).append(dict(name=name, kind='control', mode='supremacy', label=name[0], W=W, id=did))
         else:
             rep['empties_skipped'] += 1
         for ch in n.get('#hierarchy') or []: walk(ch, W, hid_name)
 
     for n in root['#hierarchy']: walk(n, np.eye(4))
+    complete_numeric_set = (set(numeric_control_candidates) == {'1', '2', '3'} and
+                            all(len(numeric_control_candidates[k]) == 1 for k in ('1', '2', '3')))
+    if complete_numeric_set:
+        points.extend(numeric_control_candidates[k][0] for k in ('1', '2', '3'))
+    elif numeric_control_candidates:
+        details = [k if len(v) == 1 else k + ' x' + str(len(v)) for k, v in sorted(numeric_control_candidates.items())]
+        rep['warnings'].append('не найден уникальный комплект точек Supremacy 1/2/3 (%s); координаты не подставлялись' %
+                                 ', '.join(details))
 
     # --- какие экземпляры реально дадут геометрию; классификация объекты / фон
     bb = landscape['bbox'] if landscape else None
@@ -392,7 +408,10 @@ def convert_scene(sc2, scg, folder, out_base, include_hidden=False, include_line
             for pt in points:
                 M = np.eye(4); M[:3, :3] = pt['W'][:3, :3] / np.maximum(np.linalg.norm(pt['W'][:3, :3], axis=0), 1e-9)  # без масштаба
                 M[:3, 3] = pt['W'][:3, 3]
-                B.add_node(pt['name'], mk, ZUP_TO_YUP @ M, dict(dava_id=pt['id'], kind=pt['kind']))
+                extras = dict(dava_id=pt['id'], kind=pt['kind'])
+                if pt.get('mode') is not None: extras['mode'] = pt['mode']
+                if pt.get('label') is not None: extras['label'] = pt['label']
+                B.add_node(pt['name'], mk, ZUP_TO_YUP @ M, extras)
         B.save(path)
         return dict(path=path, size_mb=round(os.path.getsize(path) / 1048576, 1), instances=ninst, unique_meshes=len(local),
                     vertices=verts, triangles=tris, points=len(points) if with_points else 0)
@@ -474,7 +493,9 @@ def convert_scene(sc2, scg, folder, out_base, include_hidden=False, include_line
     if points:
         pp = np.array([p['W'][:3, 3] for p in points])
         dims['points'] = dict(spawn=rep['spawn'], control=rep['control'], bbox_min=r3(pp.min(0)[:2]), bbox_max=r3(pp.max(0)[:2]),
-                              list=[dict(name=p['name'], kind=p['kind'], position=r3(p['W'][:3, 3]), **({} if p['kind'] != 'spawn' else dict(zip(('mode', 'team', 'slot'), parse_spawn(p['name']))))) for p in points])
+                              list=[dict(name=p['name'], kind=p['kind'], position=r3(p['W'][:3, 3]),
+                                          **({'mode': p.get('mode', 'encounter'), 'label': p.get('label', '')} if p['kind'] == 'control' else dict(zip(('mode', 'team', 'slot'), parse_spawn(p['name'])))))
+                                   for p in points])
     if mm is not None:
         lb = landscape['bbox']
         dims['minimap'] = dict(file=os.path.basename(mm['path']), size_px=[mm['width_px'], mm['height_px']], pixels_per_meter=minimap_ppm,

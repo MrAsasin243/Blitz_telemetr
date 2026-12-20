@@ -13,6 +13,7 @@ import os
 import shutil
 import sys
 import traceback
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -33,18 +34,28 @@ def resolve_folder(value):
 
 
 def choose_spawn_variants(points, requested_supremacy_group=None, requested_encounter_group=None):
-    """Split untagged SpawnXY and Spawn_<ID>_XY groups; capture points are shared."""
-    groups, controls = {}, []
+    """Split spawn groups and keep Encounter/Supremacy capture markers separate.
+
+    Legacy control points without a mode are treated as Encounter markers. A
+    point is shared only when its source metadata explicitly says shared/both.
+    """
+    groups, encounter_controls, supremacy_controls, shared_controls = {}, [], [], []
     for point in points:
         if point.get("kind") == "control":
-            controls.append(point)
+            mode = str(point.get("mode") or "encounter").lower()
+            if mode in ("supremacy", "capture", "capturepoint"):
+                supremacy_controls.append(point)
+            elif mode in ("shared", "both"):
+                shared_controls.append(point)
+            else:
+                encounter_controls.append(point)
         elif point.get("kind") == "spawn":
             key = point.get("mode")
             key = str(key) if key is not None else None
             groups.setdefault(key, []).append(point)
+
     untagged = groups.get(None, [])
     tagged = {key: value for key, value in groups.items() if key is not None and value}
-
     if requested_encounter_group is not None:
         requested = str(requested_encounter_group)
         if requested.lower() in ("default", "untagged", "none"):
@@ -73,12 +84,17 @@ def choose_spawn_variants(points, requested_supremacy_group=None, requested_enco
     else:
         supremacy_id = max(tagged, key=lambda key: (len(tagged[key]), key)) if tagged else None
     supremacy = tagged[supremacy_id] if supremacy_id is not None else encounter
-    variants = {"encounter": encounter + controls, "supremacy": supremacy + controls}
+    variants = {
+        "encounter": encounter + encounter_controls + shared_controls,
+        "supremacy": supremacy + supremacy_controls + shared_controls,
+    }
     metadata = {
         "detected_groups": {("default" if key is None else str(key)): len(value) for key, value in groups.items()},
         "encounter_group": encounter_note,
         "supremacy_group": supremacy_id,
-        "control_points": len(controls),
+        "encounter_control_points": len(encounter_controls) + len(shared_controls),
+        "supremacy_control_points": len(supremacy_controls) + len(shared_controls),
+        "control_points": len(encounter_controls) + len(supremacy_controls) + len(shared_controls),
         "ambiguous_supremacy": len(tagged) > 1 and requested_supremacy_group is None,
     }
     return variants, metadata
@@ -198,7 +214,8 @@ def _make_heightmap_background(scene_folder, output_base, dimensions, bounds, pp
         # must not allocate an unbounded temporary image before final scaling.
         landscape_width = max(1.0, landscape_bounds[3] - landscape_bounds[0])
         landscape_height = max(1.0, landscape_bounds[4] - landscape_bounds[1])
-        safe_ppm = min(float(ppm), 8192.0 / max(landscape_width, landscape_height))
+        safe_ppm = min(float(ppm), 8192.0 / max(landscape_width, landscape_height),
+                        math.sqrt(24_000_000.0 / (landscape_width * landscape_height)))
         # The existing brown hypsometric palette, hillshade and contour lines
         # are reused exactly; points are deliberately omitted at this stage.
         full = render_heightmap(hm, landscape_bounds, None, [], ppm=safe_ppm, contour_step=5.0)
@@ -223,11 +240,10 @@ def render_mode_minimaps(scene_path, output_base, dimensions=None, ppm=1.0,
                          requested_group=None, requested_encounter_group=None,
                          obstacle_fill="#8d7864", obstacle_outline="#352d27",
                          obstacle_opacity=0.78, obstacle_outline_width=1.0,
-                         min_obstacle_area=0.5, svg_detail=2,
-                         include_hidden_obstacles=False):
-    """Generate Encounter/Supremacy PNG+SVG from the heightmap and *_full.glb."""
+                         min_obstacle_area=0.5, include_hidden_obstacles=False):
+    """Generate Encounter/Supremacy PNG+HTML Canvas from heightmap and GLB."""
     from glb_minimap import GLBExtraction, GLBError, extract_obstacles, choose_bounds
-    from minimap_vector import render_mode_minimap
+    from minimap_vector import prepare_minimap_scene, render_mode_minimap
     from shapely.geometry import box
 
     scene_folder = os.path.dirname(os.path.abspath(scene_path))
@@ -245,16 +261,7 @@ def render_mode_minimaps(scene_path, output_base, dimensions=None, ppm=1.0,
     else:
         dimensions = {}
         warnings.append("dimensions.json отсутствует; пробуем восстановить bounds из GLB, режимные точки будут пустыми")
-    points = (dimensions.get("points") or {}).get("list", [])
-    variants, spawn_meta = choose_spawn_variants(points, requested_group, requested_encounter_group)
-    if not spawn_meta["detected_groups"]:
-        warnings.append("не обнаружены точки появления")
-    tagged = [key for key in spawn_meta["detected_groups"] if key != "default"]
-    if not tagged:
-        warnings.append("отдельные Spawn_<ID>_... группы не найдены; Supremacy использует Encounter")
-    elif spawn_meta["ambiguous_supremacy"]:
-        warnings.append("режимная группа Supremacy неоднозначна (%s); предварительно выбрана %s. Укажите --supremacy-spawn-group явно" %
-                        (", ".join(sorted(tagged)), spawn_meta["supremacy_group"]))
+    points = list((dimensions.get("points") or {}).get("list", []))
 
     # Prefer JSON playzone bounds; otherwise landscape bounds. GLB terrain bounds
     # are used only if both metadata sources are absent.
@@ -270,6 +277,8 @@ def render_mode_minimaps(scene_path, output_base, dimensions=None, ppm=1.0,
 
     full_glb = output_base + "_full.glb"
     extraction = GLBExtraction([], None, {}, [])
+    timings = {}
+    extract_started = time.perf_counter()
     if os.path.isfile(full_glb):
         try:
             extraction = extract_obstacles(full_glb, bounds=known_bounds,
@@ -283,6 +292,36 @@ def render_mode_minimaps(scene_path, output_base, dimensions=None, ppm=1.0,
             warnings.append("не удалось извлечь объекты из %s: %s" % (os.path.basename(full_glb), exc))
     else:
         warnings.append("*_full.glb не найден — препятствия не будут показаны")
+    timings["glb_extract_seconds"] = round(time.perf_counter() - extract_started, 4)
+
+    # JSON remains authoritative for existing spawn metadata; missing GLB
+    # marker nodes (notably empty 1.sc2/2.sc2/3.sc2 nodes) are appended.
+    known_points = {(str(p.get("name", "")), str(p.get("kind", ""))): p for p in points}
+    for marker in getattr(extraction, "markers", []):
+        key = (str(marker.get("name", "")), str(marker.get("kind", "")))
+        if key not in known_points:
+            point = {k: v for k, v in marker.items() if k in ("name", "kind", "mode", "label", "team", "slot", "position", "radius")}
+            points.append(point)
+            known_points[key] = point
+    variants, spawn_meta = choose_spawn_variants(points, requested_group, requested_encounter_group)
+    if not spawn_meta["detected_groups"]:
+        warnings.append("не обнаружены точки появления")
+    tagged_spawn_groups = [key for key in spawn_meta["detected_groups"] if key != "default"]
+    if not tagged_spawn_groups:
+        warnings.append("отдельная группа респаунов Supremacy не найдена; используются респауны Encounter")
+    if spawn_meta["ambiguous_supremacy"]:
+        tagged = [key for key in spawn_meta["detected_groups"] if key != "default"]
+        warnings.append("режимная группа Supremacy неоднозначна (%s); выбрана %s. Укажите --supremacy-spawn-group явно" %
+                        (", ".join(sorted(tagged)), spawn_meta["supremacy_group"]))
+    supremacy_captures = [p for p in variants["supremacy"] if p.get("kind") == "control"]
+    capture_labels = [str(p.get("label") or "") for p in supremacy_captures]
+    if not supremacy_captures:
+        warnings.append("не обнаружены точки захвата Supremacy; вымышленные координаты не добавлялись")
+    elif len(supremacy_captures) != 3 or set(capture_labels) != {"1", "2", "3"}:
+        warnings.append("для Supremacy нет полного уникального набора точек 1/2/3 (найдено: %s); координаты не подставлялись" % ", ".join(capture_labels))
+    dimensions.setdefault("points", {})["list"] = points
+    dimensions["points"]["spawn"] = sum(p.get("kind") == "spawn" for p in points)
+    dimensions["points"]["control"] = sum(p.get("kind") == "control" for p in points)
 
     try:
         bounds, bounds_source = choose_bounds(dimensions, extraction)
@@ -309,6 +348,7 @@ def render_mode_minimaps(scene_path, output_base, dimensions=None, ppm=1.0,
     for obstacle in extraction.obstacles:
         obstacle.geometry = obstacle.geometry.intersection(clip)
 
+    background_started = time.perf_counter()
     try:
         background, background_source, bg_warnings = _make_heightmap_background(
             scene_folder, output_base, dimensions, bounds, ppm,
@@ -316,17 +356,33 @@ def render_mode_minimaps(scene_path, output_base, dimensions=None, ppm=1.0,
         warnings.extend(bg_warnings)
     except Exception as exc:
         return [], warnings + ["не удалось построить подложку по heightmap: %s" % exc]
+    timings["heightmap_seconds"] = round(time.perf_counter() - background_started, 4)
 
+    prepare_started = time.perf_counter()
+    try:
+        prepared_scene = prepare_minimap_scene(
+            background, bounds, extraction.obstacles, pixels_per_meter=ppm,
+            obstacle_fill=obstacle_fill, obstacle_outline=obstacle_outline,
+            obstacle_opacity=obstacle_opacity, obstacle_outline_width=obstacle_outline_width,
+            min_obstacle_area=min_obstacle_area)
+    except Exception as exc:
+        return [], warnings + ["не удалось подготовить общую геометрию миникарты: %s" % exc]
+    timings["geometry_prepare_seconds"] = round(time.perf_counter() - prepare_started, 4)
     results = []
     minimap_meta = {}
     for mode in ("encounter", "supremacy"):
         prefix = output_base + "_minimap_" + mode
+        render_started = time.perf_counter()
         info = render_mode_minimap(
             prefix, background, bounds, extraction.obstacles, variants[mode],
             pixels_per_meter=ppm, obstacle_fill=obstacle_fill,
             obstacle_outline=obstacle_outline, obstacle_opacity=obstacle_opacity,
             obstacle_outline_width=obstacle_outline_width,
-            min_obstacle_area=min_obstacle_area, svg_detail=svg_detail)
+            min_obstacle_area=min_obstacle_area, _prepared=prepared_scene)
+        info["render_seconds"] = round(time.perf_counter() - render_started, 4)
+        if mode == "supremacy" and info["capture_points"] < len(supremacy_captures):
+            warnings.append("Supremacy: %d точек захвата находятся вне границ миникарты и не отображены" % (len(supremacy_captures) - info["capture_points"]))
+        info["timings"] = dict(timings)
         info["mode"] = mode
         info["background_source"] = background_source
         info["obstacle_count"] = len(extraction.obstacles)
@@ -334,14 +390,16 @@ def render_mode_minimaps(scene_path, output_base, dimensions=None, ppm=1.0,
         info["capture_points"] = sum(p.get("kind") == "control" for p in variants[mode])
         info["spawn_group"] = spawn_meta["encounter_group"] if mode == "encounter" else spawn_meta["supremacy_group"]
         minimap_meta[mode] = info
-        results.append({"mode": mode, "path": info["png"], "svg": info["svg"],
-                        "width_px": info["width_px"], "height_px": info["height_px"]})
+        results.append({"mode": mode, "path": info["png"], "html": info["html"],
+                        "width_px": info["width_px"], "height_px": info["height_px"],
+                        "render_seconds": info["render_seconds"], "timings": info["timings"]})
 
     # Preserve the legacy PNG path for scripts depending on the old filename.
     shutil.copyfile(output_base + "_minimap_encounter.png", output_base + "_minimap.png")
     dimensions["minimaps"] = minimap_meta
     dimensions["minimap_spawn_groups"] = spawn_meta
     dimensions["minimap_obstacles"] = extraction.stats
+    dimensions["minimap_timings"] = timings
     dimensions["minimap_bounds_source"] = bounds_source
     dimensions["minimap"] = dict(minimap_meta["encounter"])
     dimensions["minimap"]["file"] = os.path.basename(output_base + "_minimap.png")
@@ -358,9 +416,17 @@ def write_report(output_base, rep, minimaps, warnings):
                      (item.get("path"), item.get("size_mb"), item.get("instances"), item.get("unique_meshes"),
                       item.get("vertices"), item.get("triangles")))
     for item in minimaps:
-        lines.append("Миникарта %s: PNG %s; SVG %s (%dx%d px)" %
-                     (item["mode"], item["path"], item.get("svg"), item["width_px"], item["height_px"]))
+        lines.append("Миникарта %s: PNG %s; HTML Canvas %s (%dx%d px)" %
+                     (item["mode"], item["path"], item.get("html"), item["width_px"], item["height_px"]))
     lines.append("Респауны: серые маркеры; точки захвата: круги с номерами")
+    timing_info = rep.get("timings", {})
+    if timing_info:
+        lines.append("Время конвертации: %.3f с" % timing_info.get("conversion_seconds", 0.0))
+    for item in minimaps:
+        lines.append("Время %s: рендер %.3f с" % (item["mode"], item.get("render_seconds", 0.0)))
+    if minimaps and minimaps[0].get("timings"):
+        stage_times = minimaps[0]["timings"]
+        lines.append("Этапы миникарты: " + ", ".join("%s=%.3f с" % (k, v) for k, v in stage_times.items()))
     lines.append("Размеры: " + str(rep.get("dimensions_path", output_base + "_dimensions.json")))
     lines.extend("ПРЕДУПРЕЖДЕНИЕ: " + str(w) for w in rep.get("warnings", [])[:50])
     lines.extend("ПРЕДУПРЕЖДЕНИЕ: " + str(w) for w in warnings[:50])
@@ -371,7 +437,7 @@ def write_report(output_base, rep, minimaps, warnings):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Рекурсивная конвертация WoT Blitz в GLB и миникарты PNG/SVG")
+    parser = argparse.ArgumentParser(description="Рекурсивная конвертация WoT Blitz в GLB и миникарты PNG/HTML Canvas")
     parser.add_argument("folder", nargs="?", help="Корневая папка с .sc2/.scg; поиск рекурсивный")
     parser.add_argument("--include-hidden", action="store_true", help="Экспортировать скрытые состояния объектов")
     parser.add_argument("--include-hidden-obstacles", action="store_true", help="Показывать скрытые состояния из уже созданного GLB")
@@ -385,7 +451,6 @@ def main(argv=None):
     parser.add_argument("--obstacle-opacity", type=float, default=0.78, help="Прозрачность заливки 0..1")
     parser.add_argument("--obstacle-outline-width", type=float, default=1.0, help="Толщина контура в пикселях")
     parser.add_argument("--min-obstacle-area", type=float, default=0.5, help="Минимальная площадь силуэта, м²")
-    parser.add_argument("--svg-detail", type=int, default=2, help="Шаг векторизации фона в пикселях")
     args = parser.parse_args(argv)
 
     if not math.isfinite(args.minimap_ppm) or args.minimap_ppm <= 0 or args.minimap_ppm > 20:
@@ -393,8 +458,8 @@ def main(argv=None):
     if not math.isfinite(args.obstacle_opacity) or not 0 <= args.obstacle_opacity <= 1:
         parser.error("--obstacle-opacity должен быть конечным числом в диапазоне 0..1")
     if (not math.isfinite(args.obstacle_outline_width) or args.obstacle_outline_width < 0 or
-            not math.isfinite(args.min_obstacle_area) or args.min_obstacle_area < 0 or args.svg_detail < 1):
-        parser.error("ширина контура и min area должны быть конечными неотрицательными числами; svg detail >= 1")
+            not math.isfinite(args.min_obstacle_area) or args.min_obstacle_area < 0):
+        parser.error("ширина контура и min area должны быть конечными неотрицательными числами")
 
     try:
         import numpy  # noqa: F401
@@ -426,11 +491,13 @@ def main(argv=None):
         output_base = os.path.join(scene_folder, stem)
         print("\n[%d/%d] Карта: %s" % (index, len(pairs), os.path.relpath(sc2_path, root)))
         try:
+            conversion_started = time.perf_counter()
             rep = convert_scene(
                 sc2_path, scg_path, scene_folder, output_base,
                 include_hidden=(args.include_hidden or args.include_hidden_obstacles),
                 include_lines=args.include_lines, merge_background=args.merge_background,
                 minimap_ppm=args.minimap_ppm)
+            rep.setdefault("timings", {})["conversion_seconds"] = round(time.perf_counter() - conversion_started, 4)
             minimaps, warnings = render_mode_minimaps(
                 sc2_path, output_base, rep.get("dimensions", {}), args.minimap_ppm,
                 requested_group=args.supremacy_spawn_group,
@@ -438,12 +505,12 @@ def main(argv=None):
                 obstacle_fill=args.obstacle_fill, obstacle_outline=args.obstacle_outline,
                 obstacle_opacity=args.obstacle_opacity,
                 obstacle_outline_width=args.obstacle_outline_width,
-                min_obstacle_area=args.min_obstacle_area, svg_detail=args.svg_detail,
+                min_obstacle_area=args.min_obstacle_area,
                 include_hidden_obstacles=(args.include_hidden or args.include_hidden_obstacles))
             report_path = write_report(output_base, rep, minimaps, warnings)
             for item in minimaps:
-                print("  %s: %s | %s (%dx%d)" %
-                      (item["mode"], item["path"], item["svg"], item["width_px"], item["height_px"]))
+                print("  %s: PNG %s | HTML %s (%dx%d)" %
+                      (item["mode"], item["path"], item["html"], item["width_px"], item["height_px"]))
             print("  Отчёт: %s" % report_path)
             for warning in warnings:
                 print("  ПРЕДУПРЕЖДЕНИЕ: %s" % warning)

@@ -18,6 +18,7 @@ from typing import Any, Iterable
 import numpy as np
 from shapely.geometry import GeometryCollection, LineString, MultiPoint, MultiPolygon, Polygon, box
 from shapely.ops import unary_union
+from shapely import polygons as _shapely_polygons, union_all as _union_all
 
 GLB_MAGIC = 0x46546C67
 JSON_CHUNK = 0x4E4F534A
@@ -290,6 +291,8 @@ class GLBExtraction:
     warnings: list[str]
     # DAVA-space bounds: minX, minY, minZ, maxX, maxY, maxZ.
     terrain_bounds_3d: tuple[float, float, float, float, float, float] | None = None
+    # Extracted world-space markers in game coordinates: X, Y, Z.
+    markers: list[dict[str, Any]] = field(default_factory=list)
 
 
 def _classify(node: dict[str, Any], extras: dict[str, Any], mesh_present: bool) -> str:
@@ -301,7 +304,8 @@ def _classify(node: dict[str, Any], extras: dict[str, Any], mesh_present: bool) 
         return "terrain"
     if low_kind == "spawn" or re.match(r"^spawn", low_name):
         return "spawn"
-    if low_kind == "control" or re.match(r"^control", low_name):
+    if (low_kind in ("control", "capture", "capturepoint", "capture_point") or
+            str(extras.get("mode", "")).lower() == "supremacy" or re.match(r"^control", low_name)):
         return "control"
     if "mapborder" in low_kind or low_name.startswith("mapborder"):
         return "technical"
@@ -327,7 +331,9 @@ def extract_obstacles(path: str | Path, bounds: tuple[float, float, float, float
              "invalid_triangles": 0, "hidden_skipped": 0, "marker_nodes": 0,
              "terrain_nodes": 0, "technical_nodes": 0, "vertical_only_objects": 0}
     warnings: list[str] = []
-    grouped: dict[tuple[str, str], list[Polygon]] = {}
+    markers: list[dict[str, Any]] = []
+    numeric_controls: dict[str, list[tuple[int, np.ndarray, dict[str, Any]]]] = {}
+    grouped: dict[tuple[str, str], list[np.ndarray]] = {}
     grouped_vertices: dict[tuple[str, str], list[np.ndarray]] = {}
     grouped_indices: dict[tuple[str, str], list[int]] = {}
     terrain_min = np.array([np.inf, np.inf, np.inf], dtype=np.float64)  # DAVA X/Y/Z
@@ -368,9 +374,34 @@ def extract_obstacles(path: str | Path, bounds: tuple[float, float, float, float
             for child in node.get("children", []):
                 walk(int(child), world, hidden)
             return
-        if classification == "spawn" or classification == "control":
+        if classification in ("spawn", "control"):
             stats["marker_nodes"] += 1
-        elif classification == "technical":
+            marker_name = str(node.get("name", "node_%d" % node_index))
+            extra_mode = str(extras.get("mode", "")).lower()
+            if classification == "spawn":
+                spawn_match = re.match(r"(?i)^spawn(?:_(\d+)_)?(\d)(\d+)$", marker_name)
+                marker_mode = spawn_match.group(1) if spawn_match and spawn_match.group(1) else None
+                marker_team = int(spawn_match.group(2)) if spawn_match else None
+                marker_slot = int(spawn_match.group(3)) if spawn_match else None
+                marker_label = ""
+                stats["spawn_markers"] = stats.get("spawn_markers", 0) + 1
+            else:
+                numeric_label = re.fullmatch(r"([123])(?:\.sc2)?", marker_name, re.I)
+                marker_mode = extra_mode or ("supremacy" if numeric_label else "encounter")
+                marker_team = None
+                marker_slot = None
+                digits = re.findall(r"\d+", marker_name)
+                marker_label = str(extras.get("label") or (numeric_label.group(1) if numeric_label else (digits[-1] if digits else "")))
+                stats["control_markers"] = stats.get("control_markers", 0) + 1
+            markers.append({"name": marker_name, "kind": classification, "mode": marker_mode,
+                            "label": marker_label, "team": marker_team, "slot": marker_slot,
+                            "position": [float(world[0, 3]), float(-world[2, 3]), float(world[1, 3])],
+                            **({"radius": float(extras["radius"])} if extras.get("radius") is not None else {})})
+        elif not has_mesh:
+            numeric_match = re.fullmatch(r"([123])(?:\.sc2)?", str(node.get("name", "")), re.I)
+            if numeric_match and extras.get("dava_id") is not None:
+                numeric_controls.setdefault(numeric_match.group(1), []).append((node_index, world.copy(), extras))
+        if classification == "technical":
             stats["technical_nodes"] += 1
         elif classification == "terrain":
             stats["terrain_nodes"] += 1
@@ -445,14 +476,9 @@ def extract_obstacles(path: str | Path, bounds: tuple[float, float, float, float
                     keep = np.abs(area2) > 1e-8
                     stats["invalid_triangles"] += int((~keep).sum())
                     map_points = map_points[keep]
-                    polygons = []
-                    for triangle in map_points:
-                        poly = Polygon(triangle)
-                        if poly.is_valid and poly.area > 1e-8:
-                            polygons.append(poly)
-                    if polygons:
-                        stats["triangles"] += len(polygons)
-                        grouped.setdefault(key, []).extend(polygons)
+                    if len(map_points):
+                        stats["triangles"] += int(len(map_points))
+                        grouped.setdefault(key, []).append(map_points)
                     elif len(projected_vertices):
                         # Vertical-only meshes (e.g. thin walls/fences) collapse
                         # to lines in a top-down triangle projection. Keep their
@@ -468,13 +494,36 @@ def extract_obstacles(path: str | Path, bounds: tuple[float, float, float, float
     for root in roots:
         walk(root, np.eye(4, dtype=np.float64))
 
+    # The 1/2/3 empty nodes form a single Supremacy set. Partial sets are
+    # reported and never padded with guessed coordinates.
+    numeric_count = sum(len(items) for items in numeric_controls.values())
+    complete_numeric_set = (set(numeric_controls) == {"1", "2", "3"} and
+                            all(len(numeric_controls[label]) == 1 for label in ("1", "2", "3")))
+    if complete_numeric_set:
+        for label in ("1", "2", "3"):
+            node_index, world, extras = numeric_controls[label][0]
+            markers.append({"name": str(nodes[node_index].get("name", label)), "kind": "control",
+                            "mode": "supremacy", "label": label, "team": None, "slot": None,
+                            "position": [float(world[0, 3]), float(-world[2, 3]), float(world[1, 3])],
+                            **({"radius": float(extras["radius"])} if extras.get("radius") is not None else {})})
+        stats["numeric_control_markers"] = 3
+        stats["marker_nodes"] = stats.get("marker_nodes", 0) + 3
+        stats["control_markers"] = stats.get("control_markers", 0) + 3
+    elif numeric_controls:
+        details = [label if len(numeric_controls[label]) == 1 else label + " x" + str(len(numeric_controls[label]))
+                   for label in sorted(numeric_controls)]
+        warnings.append("набор точек Supremacy не является уникальным комплектом 1/2/3 (%s); координаты не подставлялись" %
+                        ", ".join(details))
+        stats["numeric_control_markers"] = numeric_count
+
     clip = box(*bounds) if bounds is not None else None
     obstacles: list[Obstacle] = []
     for key in sorted(set(grouped) | set(grouped_vertices)):
         try:
             polylist = grouped.get(key, [])
             if polylist:
-                merged = unary_union(polylist)
+                triangle_coords = np.concatenate(polylist, axis=0)
+                merged = _union_all(_shapely_polygons(triangle_coords))
             else:
                 vertices = np.vstack(grouped_vertices[key])
                 merged = MultiPoint(vertices).convex_hull
@@ -513,7 +562,9 @@ def extract_obstacles(path: str | Path, bounds: tuple[float, float, float, float
                           float(terrain_max[0]), float(terrain_max[1]))
         terrain_bounds_3d = (float(terrain_min[0]), float(terrain_min[1]), float(terrain_min[2]),
                              float(terrain_max[0]), float(terrain_max[1]), float(terrain_max[2]))
-    return GLBExtraction(obstacles, terrain_bounds, stats, warnings, terrain_bounds_3d)
+    stats.setdefault("spawn_markers", sum(m["kind"] == "spawn" for m in markers))
+    stats.setdefault("control_markers", sum(m["kind"] == "control" for m in markers))
+    return GLBExtraction(obstacles, terrain_bounds, stats, warnings, terrain_bounds_3d, markers)
 
 
 def choose_bounds(dimensions: dict[str, Any], extraction: GLBExtraction) -> tuple[tuple[float, float, float, float], str]:

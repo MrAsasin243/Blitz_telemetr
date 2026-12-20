@@ -22,14 +22,15 @@ class SpawnGroupTests(unittest.TestCase):
         self.assertEqual(sum(p["kind"] == "spawn" for p in variants["supremacy"]), 3)
         self.assertEqual(meta["supremacy_group"], "02")
         self.assertTrue(meta["ambiguous_supremacy"])
-        self.assertEqual(sum(p["kind"] == "control" for p in variants["supremacy"]), 1)
+        self.assertEqual(sum(p["kind"] == "control" for p in variants["encounter"]), 1)
+        self.assertEqual(sum(p["kind"] == "control" for p in variants["supremacy"]), 0)
 
     def test_explicit_groups_are_respected(self):
         variants, meta = choose_spawn_variants(self.points, "03", "02")
         self.assertEqual(meta["encounter_group"], "02")
         self.assertEqual(meta["supremacy_group"], "03")
         self.assertEqual(len(variants["encounter"]), 4)
-        self.assertEqual(len(variants["supremacy"]), 2)
+        self.assertEqual(len(variants["supremacy"]), 1)
 
     def test_missing_group_raises(self):
         with self.assertRaisesRegex(ValueError, "не найдена"):
@@ -40,6 +41,18 @@ class SpawnGroupTests(unittest.TestCase):
         self.assertEqual(meta["encounter_group"], "fallback:04")
         self.assertEqual(len(variants["encounter"]), 1)
 
+
+
+    def test_numeric_capture_trio_is_supremacy_only(self):
+        points = [
+            {"kind": "control", "name": "Control1", "mode": "encounter"},
+            {"kind": "control", "name": "1.sc2", "mode": "supremacy", "label": "1"},
+            {"kind": "control", "name": "2.sc2", "mode": "supremacy", "label": "2"},
+            {"kind": "control", "name": "3.sc2", "mode": "supremacy", "label": "3"},
+        ]
+        variants, _ = choose_spawn_variants(points)
+        self.assertEqual([p["name"] for p in variants["encounter"]], ["Control1"])
+        self.assertEqual([p["name"] for p in variants["supremacy"]], ["1.sc2", "2.sc2", "3.sc2"])
 
     def test_legacy_background_spawn_team_colors_are_erased(self):
         image = np.full((40, 40, 3), (90, 75, 60), dtype=np.uint8)
