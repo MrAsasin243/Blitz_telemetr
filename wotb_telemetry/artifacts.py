@@ -1,8 +1,10 @@
 """Post-battle artifact metadata.
 
-The watcher never opens replay contents while a battle is running. This module
-only stats files and, after the battle is closed, may record a hash when the
-caller explicitly allows it.
+Finalized ``.tbreplay`` archives are never opened while a battle is running.
+The separate ``live_replay`` module may incrementally read the growing
+preliminary ``recording_*.tbreplay/data.replay`` stream with visibility gating;
+this module only stats archive/result files and, after the battle is closed,
+may record a hashes when the caller explicitly allows it.
 """
 
 from __future__ import annotations
@@ -83,6 +85,10 @@ def scan_replays(replay_dir: Path | None) -> list[dict[str, Any]]:
     rows = []
     for path in replay_dir.glob("*.tbreplay"):
         try:
+            # Skip recording_*.tbreplay directories: only finalized archive
+            # files are replay artifacts.
+            if not path.is_file():
+                continue
             rows.append(replay_metadata(path))
         except OSError:
             continue
@@ -156,6 +162,7 @@ def associate(
     results_index: Iterable[dict[str, Any]],
     offset_seconds: int,
     allow_hash: bool = False,
+    live_content_read_during_battle: bool = False,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     started = session.started_at or session.created_at
     closed = session.closed_at or session.unloaded_at or session.wait_at or session.replay_stopped_at
@@ -244,12 +251,19 @@ def associate(
             }
             for key, value in session.battle_results.items()
         },
-        "content_read_during_battle": False,
+        "content_read_during_battle": bool(live_content_read_during_battle),
         "provenance": "observed",
-        "notes": [
-            "replay contents were never opened during the battle",
-            "only file metadata is recorded unless allow_hash is set after close",
-        ],
+        "notes": (
+            [
+                "preliminary live recording data.replay was read incrementally during the battle with visibility gating (own vehicle and allies always; enemies only inside confirmed Visibility=True intervals; non-roster entities excluded)",
+                "finalized replay archive contents were not opened while the battle was open; only file metadata unless allow_hash is set after close",
+            ]
+            if live_content_read_during_battle
+            else [
+                "replay contents were never opened during the battle",
+                "only file metadata is recorded unless allow_hash is set after close",
+            ]
+        ),
     }
     return artifacts, arena
 

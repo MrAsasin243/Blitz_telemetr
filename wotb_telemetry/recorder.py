@@ -36,7 +36,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from . import SCHEMA_VERSION
-from .capabilities import FIELDS, OBSERVED_LIVE_FIELDS, UNAVAILABLE_FIELDS
+from .capabilities import FIELDS, LIVE_REPLAY_FIELDS, OBSERVED_LIVE_FIELDS, UNAVAILABLE_FIELDS
 from .models import BattleSession, Delivery, ParsedLine, Phase, TelemetryEvent
 from .util import (
     append_jsonl,
@@ -436,6 +436,7 @@ class BattleWriter:
             "capabilities": {
                 "observed_live_fields": OBSERVED_LIVE_FIELDS,
                 "unavailable_fields": UNAVAILABLE_FIELDS,
+                "live_replay_fields": LIVE_REPLAY_FIELDS,
                 "matrix": FIELDS,
             },
             "validation_status": validation["status"],
@@ -444,7 +445,10 @@ class BattleWriter:
                 "started_wall": iso_utc(self.created_wall),
                 "finished_wall": iso_utc(utc_now()),
                 "python": "3.12+",
-                "legal_basis": "read-only local diagnostic log and post-battle artifact metadata",
+                "legal_basis": (
+                    "read-only local diagnostic log, visibility-gated preliminary "
+                    "live recording, and post-battle artifact metadata"
+                ),
             },
         }
 
@@ -770,6 +774,7 @@ class Recorder:
             "capabilities": {
                 "observed_live_fields": OBSERVED_LIVE_FIELDS,
                 "unavailable_fields": UNAVAILABLE_FIELDS,
+                "live_replay_fields": LIVE_REPLAY_FIELDS,
                 "matrix": FIELDS,
             },
             "notes": list(notes),

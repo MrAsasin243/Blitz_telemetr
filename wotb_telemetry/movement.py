@@ -1,7 +1,10 @@
 """Post-battle replay movement track for the dashboard square.
 
-Live game logs never contain vehicle coordinates. This module therefore runs
-only after a battle is closed and its replay file has been associated: it
+Live game logs never contain vehicle coordinates. Visibility-gated live
+coordinates and visible actions are read separately from the growing
+preliminary ``recording_*.tbreplay/data.replay`` stream by
+``wotb_telemetry.live_replay``. This module runs only after a battle is closed
+and its finalized replay file has been associated: it
 invokes the separate ``blitz_replay`` decoder as a subprocess and reduces the
 decoded playback to a compact x/z track for the recording player's vehicle,
 plus event markers.
@@ -18,8 +21,8 @@ Two marker sources are combined, each with explicit provenance:
   ``battleStartTime``, so using ``battleStartTime`` directly would shift
   markers by the loading time (about 18 s in the observed battle).
 
-Replay contents are never read while a battle is open. This module uses the
-standard library only; the decoder package remains independent.
+Finalized replay archive contents are never read while a battle is open. This
+module uses the standard library only; the decoder package remains independent.
 """
 
 from __future__ import annotations
@@ -719,7 +722,8 @@ def build_movement_payload(
             "decoder": (decode or {}).get("decoder", DECODER_MODULE),
             "note": (
                 "Игровой лог не содержит координат движения; трек построен из "
-                "реплея после окончания боя."
+                "финализированного реплея после окончания боя (финализированный "
+                "архив не открывался во время боя)."
             ),
         },
         "map": meta.get("mapName"),

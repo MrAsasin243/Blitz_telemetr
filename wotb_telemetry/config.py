@@ -30,6 +30,10 @@ class Settings:
     idle_exit_seconds: float | None = None
     local_offset_seconds: int | None = None
     replay_decode: bool = True
+    live_replay: bool = True
+    live_poll_seconds: float = 0.5
+    live_publish_seconds: float = 1.0
+    live_export_seconds: float = 10.0
 
     def resolved_output(self) -> Path:
         return self.output_dir.expanduser().resolve()

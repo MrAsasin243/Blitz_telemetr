@@ -179,7 +179,7 @@ def scan_log(
             "association": associate_artifacts,
         },
         "local_time_offset": offset,
-        "legal_note": "read-only scan of log files; replay contents were not read",
+        "legal_note": "read-only offline scan of historical log files; replay contents were not read",
     }
     recorder.write_templates(templates.to_dict())
     stats = {

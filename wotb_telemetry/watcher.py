@@ -1,16 +1,22 @@
 """Live source-discovery watcher.
 
-It tails the client's diagnostic log and records replay/result metadata. When
-the dashboard is attached, it also incrementally reads the active raw
-`data.replay` stream and applies the replay visibility gate before publishing
-live coordinates or actions. After close, an optional separate decoder still
-builds the legacy post-battle movement payload.
+It tails the client's diagnostic log with receive timestamps, records battle
+lifecycle events, samples state periodically, and records replay/results file
+metadata. While a battle is open it also incrementally reads the preliminary
+``replays/recording_*.tbreplay/data.replay`` stream and publishes a
+visibility-gated live view (own vehicle and allies always, enemies only inside
+confirmed ``Visibility=True`` intervals; non-roster entities excluded). After
+the battle closes and is finalized, an optional worker runs the separate
+post-battle replay decoder to build the own-vehicle movement payload.
 """
 
 from __future__ import annotations
 
+import stat as stat_module
 import threading
 import time
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -21,18 +27,20 @@ from .config import Settings
 from .diagnostics import TailStats, TemplateCatalog
 from .discovery import resolve_sources
 from .filewatch import DirectoryChangeNotifier
+from .live_replay import (
+    LIVE_PROVENANCE,
+    LiveReplayParser,
+    build_live_payload,
+    compute_gated_replay,
+    export_live_replay,
+    find_live_recording,
+)
 from .models import BattleSession, Delivery, ParsedLine, TelemetryEvent
 from .monitor import ProcessMonitor, log_file_state, system_utc_offset_seconds
 from .movement import (
     MovementUnavailable,
     build_movement_payload,
     run_replay_decoder,
-)
-from .live_replay import (
-    LiveReplayParser,
-    build_live_payload,
-    compute_gated_replay,
-    export_live_replay,
 )
 from .parser import detect_local_offset
 from .recorder import Recorder
@@ -42,6 +50,48 @@ from .sources.game_log import LogTailer
 from .sources.replays import ReplaySource
 from .sources.results import BattleResultsSource
 from .util import atomic_write_json, iso_utc, utc_now
+
+
+@dataclass
+class LiveCapture:
+    """Per-battle incremental state for the preliminary replay recording."""
+
+    session: BattleSession
+    battle_dir: Path
+    replays_dir: Path | None
+    recording_path: Path | None = None
+    parser: LiveReplayParser | None = None
+    origin: datetime | None = None
+    first_found_at: datetime | None = None
+    poll_initialized: bool = False
+    last_discovery_monotonic: float = 0.0
+    last_stat_signature: tuple[int, ...] | None = None
+    poll_count: int = 0
+    poll_changed_count: int = 0
+    data_version: int = 0
+    last_poll_monotonic: float = 0.0
+    last_new_data_monotonic: float = 0.0
+    last_publish_monotonic: float = 0.0
+    last_export_monotonic: float = 0.0
+    published_count: int = 0
+    export_count: int = 0
+    pending_publish: bool = False
+    pending_export: bool = False
+    payload: dict[str, Any] | None = None
+    status: dict[str, Any] | None = None
+    status_key: str | None = None
+    last_poll_status: str | None = None
+    header_ready: bool = False
+    first_live_logged: bool = False
+    exported_at: str | None = None
+    last_export_info: dict[str, Any] | None = None
+    last_export_error: str | None = None
+    last_export_error_logged: str | None = None
+    last_error: str | None = None
+    last_stale: bool | None = None
+    reset_count_seen: int = 0
+    summary: dict[str, Any] | None = None
+    finalized: bool = False
 
 
 class Watcher:
@@ -147,17 +197,9 @@ class Watcher:
         self._movement_lock = threading.Lock()
         self._movement_threads: list[threading.Thread] = []
         self._movement_diagnostics: list[dict[str, Any]] = []
-        self._live_replay_parser: LiveReplayParser | None = None
-        self._live_replay_battle_id: str | None = None
-        self._live_replay_payload: dict[str, Any] | None = None
-        self._live_replay_status: dict[str, Any] = {
-            "battle_id": None, "status": "idle", "reason": None,
-            "provenance": "unavailable",
-        }
-        self._live_replay_last_scan = 0.0
-        self._live_replay_last_build = 0.0
-        self._live_replay_signature: tuple[Any, ...] | None = None
-        self._live_replay_position_signature: tuple[Any, ...] | None = None
+        self._live_capture: LiveCapture | None = None
+        self._live_history: list[dict[str, Any]] = []
+        self._live_poll_errors: dict[str, str] = {}
 
         self.recorder.diagnostic(
             "info",
@@ -199,6 +241,10 @@ class Watcher:
             "hash_artifacts": settings.hash_artifacts,
             "include_existing_artifacts": settings.include_existing_artifacts,
             "replay_decode": settings.replay_decode,
+            "live_replay": settings.live_replay,
+            "live_poll_seconds": settings.live_poll_seconds,
+            "live_publish_seconds": settings.live_publish_seconds,
+            "live_export_seconds": settings.live_export_seconds,
             "output_dir": str(settings.resolved_output()),
         }
 
@@ -223,9 +269,6 @@ class Watcher:
     def attach_dashboard(self, dashboard: Any | None) -> None:
         self.dashboard = dashboard
         if dashboard is not None:
-            dashboard.publish_live_replay(
-                self._live_replay_status, payload=self._live_replay_payload
-            )
             self._publish_dashboard_state(force=True)
 
     def startup(self) -> None:
@@ -419,7 +462,6 @@ class Watcher:
                 self._handle_line(line)
             self.last_battle_activity = now
         self.event_buffer.flush_if_due()
-        self._poll_live_replay()
 
         if now - self.last_process_monotonic >= self.settings.process_seconds:
             previous = self.process_sample
@@ -446,6 +488,7 @@ class Watcher:
             self.recorder.refresh_run()
             self.last_run_refresh_monotonic = now
 
+        self._poll_live_replay(now)
         self._close_on_process_exit(now)
         self._finalize_due(now)
         self._flush_movement_diagnostics()
@@ -503,6 +546,8 @@ class Watcher:
 
     def _finalize_session(self, session: BattleSession) -> None:
         self.event_buffer.flush()
+        live_info = self._finalize_live_capture(session)
+        live_read = bool(live_info.get("read_during_battle"))
         replays = self.replay_source.scan()
         results = self.results_source.scan()
         index = self.results_source.results_index()
@@ -516,14 +561,45 @@ class Watcher:
             results_index=index,
             offset_seconds=int(offset),
             allow_hash=self.settings.hash_artifacts,
+            live_content_read_during_battle=live_read,
         )
+        arena["live_replay"] = live_info
+        if live_info.get("exported") and live_info.get("live_dir"):
+            arena.setdefault("notes", []).append(
+                "visibility-gated live replay artifacts were written during the "
+                f"battle to {live_info['live_dir']}"
+            )
         merged = self._merge_artifacts(session, artifacts)
-        live_replay_saved = self._finalize_live_replay(session)
         notes = ["live watcher capture"]
-        if live_replay_saved:
-            notes.append("active data.replay was incrementally parsed with the visibility gate")
+        if not self.settings.live_replay:
+            notes.append("preliminary live replay reading was disabled (--no-live-replay)")
+            notes.append("finalized replay archive contents were not opened while the battle was open")
+        elif live_read:
+            notes.append(
+                "preliminary live recording data.replay was read incrementally "
+                "during the battle with visibility gating (own vehicle and allies "
+                "always; enemies only inside confirmed Visibility=True intervals; "
+                "non-roster entities excluded)"
+            )
+            if live_info.get("exported") and live_info.get("live_dir"):
+                notes.append(
+                    f"gated live replay artifacts saved to {live_info['live_dir']}"
+                )
+            else:
+                notes.append(
+                    "preliminary live recording was read, but gated live artifacts "
+                    "were not exported"
+                )
+            notes.append("finalized replay archive contents were not opened while the battle was open")
         else:
-            notes.append("no usable active data.replay was available for live trajectory export")
+            if live_info.get("present") and live_info.get("recording_path"):
+                notes.append(
+                    "preliminary live recording was found but no readable data.replay "
+                    "bytes were observed during the battle"
+                )
+            else:
+                notes.append("preliminary live recording was not found during the battle")
+            notes.append("finalized replay archive contents were not opened while the battle was open")
         if session.closed_reason not in {"unloaded"}:
             notes.append(f"battle ended without UNLOADED: {session.closed_reason}")
         summary = self.recorder.finalize_battle(
@@ -545,6 +621,8 @@ class Watcher:
             replay=arena.get("replay_path"),
             artifacts=len(merged),
             validation=summary.get("validation_status") if summary else None,
+            live_replay_exported=bool(live_info.get("exported")),
+            live_replay_read=live_read,
         )
         self._start_movement_decode(session, arena)
         self._publish_dashboard_state(force=True)
@@ -810,13 +888,31 @@ class Watcher:
         self, active: BattleSession | None, last: BattleSession | None
     ) -> dict[str, Any]:
         if active is not None:
+            with self._movement_lock:
+                stored = dict(self.movement_status)
+            if (
+                stored.get("battle_id") == active.battle_id
+                and stored.get("source") in ("live_replay", "live_replay_disabled")
+            ):
+                return stored
+            if not self.settings.live_replay:
+                return {
+                    "battle_id": active.battle_id,
+                    "source": "live_replay_disabled",
+                    "status": "unavailable_live",
+                    "reason": (
+                        "Чтение предварительной live-записи отключено "
+                        "(--no-live-replay). Во время боя координаты недоступны; "
+                        "после окончания боя трек будет построен из реплея."
+                    ),
+                    "live_coordinates": "unavailable",
+                    "provenance": "unavailable",
+                }
             return {
                 "battle_id": active.battle_id,
-                "status": "unavailable_live",
-                "reason": (
-                    "Игровой лог не содержит координат движения. Во время боя они "
-                    "недоступны; после окончания боя трек будет построен из реплея."
-                ),
+                "source": "live_replay",
+                "status": "waiting",
+                "reason": "Ожидание предварительной записи recording_*.tbreplay/data.replay…",
                 "live_coordinates": "unavailable",
                 "provenance": "unavailable",
             }
@@ -830,7 +926,13 @@ class Watcher:
             }
         with self._movement_lock:
             stored = dict(self.movement_status)
-        if stored.get("battle_id") == last.battle_id:
+        if stored.get("battle_id") == last.battle_id and stored.get("source") == "post_battle_decode":
+            return stored
+        if (
+            stored.get("battle_id") == last.battle_id
+            and stored.get("source") not in ("live_replay", "live_replay_disabled")
+            and stored.get("status") not in (None, "idle")
+        ):
             return stored
         if last.closed_reason == "unloaded":
             reason = "Бой завершён; ожидание артефактов и разбора реплея."
@@ -838,13 +940,13 @@ class Watcher:
         else:
             reason = "Бой закрыт без UNLOADED; реплей не разбирается автоматически."
             status = "unavailable"
-            stored = {"provenance": "unavailable"}
         return {
             "battle_id": last.battle_id,
+            "source": "post_battle_decode",
             "status": status,
             "reason": reason,
             "live_coordinates": "unavailable",
-            "provenance": stored.get("provenance", "unavailable"),
+            "provenance": "unavailable",
         }
 
     def _queue_movement_diagnostic(self, level: str, kind: str, **fields: Any) -> None:
@@ -852,6 +954,653 @@ class Watcher:
             self._movement_diagnostics.append(
                 {"level": level, "kind": kind, "fields": fields}
             )
+
+    # ------------------------------------------------------ live replay capture
+    def _live_interval(self, value: Any, minimum: float = 0.05) -> float:
+        try:
+            return max(minimum, float(value))
+        except (TypeError, ValueError):
+            return minimum
+
+    @staticmethod
+    def _live_status_name(poll_status: str | None) -> str:
+        if poll_status == "live":
+            return "live"
+        if poll_status == "stale":
+            return "stale"
+        if poll_status == "error":
+            return "error"
+        return "waiting"
+
+    @staticmethod
+    def _live_was_read(capture: LiveCapture) -> bool:
+        if capture.data_version > 0:
+            return True
+        parser = capture.parser
+        if parser is None:
+            return False
+        return parser.header is not None or parser.bytes_read_total > 0
+
+    @staticmethod
+    def _live_status_key(status: dict[str, Any]) -> str:
+        return "|".join(
+            str(status.get(key))
+            for key in (
+                "battle_id",
+                "source",
+                "status",
+                "reason",
+                "live_coordinates",
+                "provenance",
+                "recording_path",
+            )
+        )
+
+    def _live_status(
+        self, capture: LiveCapture, poll_status: str | None
+    ) -> dict[str, Any]:
+        parser = capture.parser
+        session = capture.session
+        status_name = self._live_status_name(poll_status)
+        has_header = parser is not None and parser.header is not None
+        if capture.recording_path is None:
+            reason = "Ожидание предварительной записи recording_*.tbreplay/data.replay…"
+        elif parser is None or not has_header:
+            if poll_status == "error":
+                reason = f"Ошибка чтения live-записи: {capture.last_error or 'неизвестная ошибка'}"
+            elif poll_status == "stale":
+                reason = "Файл live-записи временно недоступен."
+            else:
+                reason = (
+                    "Запись recording_*.tbreplay найдена; ожидание заголовка и "
+                    "первых пакетов data.replay…"
+                )
+        elif status_name == "error":
+            reason = (
+                "Ошибка чтения live-записи: "
+                f"{capture.last_error or parser.last_protocol_error or 'неизвестная ошибка'}"
+            )
+        elif status_name == "stale":
+            reason = (
+                "Файл live-записи временно недоступен; показано последнее "
+                "прочитанное состояние."
+            )
+        elif parser.packet_count == 0:
+            reason = (
+                "Заголовок live-записи разобран; полных пакетов движения пока нет."
+            )
+        else:
+            reason = (
+                "Live-запись читается инкрементально; опубликовано видимое "
+                "состояние боя (гейтинг по подтверждённой видимости)."
+            )
+        packets = parser.packet_count if parser is not None else 0
+        available = (
+            has_header
+            and status_name in ("live", "stale")
+            and packets > 0
+        )
+        return {
+            "battle_id": session.battle_id,
+            "source": "live_replay",
+            "status": status_name,
+            "reason": reason,
+            "live_coordinates": "available" if available else "unavailable",
+            "provenance": LIVE_PROVENANCE if has_header else "unavailable",
+            "recording_path": str(capture.recording_path)
+            if capture.recording_path is not None
+            else None,
+            "packet_count": packets,
+            "bytes_consumed": parser.bytes_consumed if parser is not None else 0,
+            "tail_bytes": parser.tail_bytes if parser is not None else 0,
+            "clock": parser.last_clock if parser is not None else None,
+            "data_version": capture.data_version,
+            "reset_count": parser.reset_count if parser is not None else 0,
+            "poll_count": capture.poll_count,
+            "exported_at": capture.exported_at,
+            "updated_at": iso_utc(utc_now()),
+        }
+
+    def _log_live_poll_error(
+        self, battle_id: str, stage: str, exc: Exception
+    ) -> None:
+        message = f"{type(exc).__name__}: {exc}"
+        key = f"{battle_id}:{stage}"
+        if self._live_poll_errors.get(key) == message:
+            return
+        self._live_poll_errors[key] = message
+        try:
+            self.recorder.diagnostic(
+                "warning",
+                "live_replay_poll_failed",
+                battle_id=battle_id,
+                stage=stage,
+                error=message,
+            )
+        except Exception:  # noqa: BLE001 - diagnostics must not break capture
+            pass
+
+    def _ensure_live_capture(self, session: BattleSession, now: float) -> LiveCapture:
+        capture = self._live_capture
+        if capture is not None and capture.session is session and not capture.finalized:
+            return capture
+        if capture is not None and not capture.finalized:
+            try:
+                self._finalize_live_capture(capture.session, capture=capture)
+            except Exception as exc:  # noqa: BLE001 - old capture must not break new battle
+                self._log_live_poll_error(capture.session.battle_id, "finalize_previous", exc)
+        capture = LiveCapture(
+            session=session,
+            battle_dir=self.base_dir / "battles" / session.battle_id,
+            replays_dir=self.sources.get("replays_dir"),
+        )
+        self._live_capture = capture
+        return capture
+
+    def _discover_live_recording(
+        self, capture: LiveCapture, now: float, *, allow_replace: bool = False
+    ) -> None:
+        capture.last_discovery_monotonic = now
+        if capture.replays_dir is None:
+            return
+        parser = capture.parser
+        if parser is not None and (
+            parser.header is not None or parser.bytes_read_total > 0
+        ):
+            return
+        if capture.recording_path is not None and not allow_replace:
+            return
+        session = capture.session
+        created = getattr(session, "created_at", None) or getattr(
+            session, "started_at", None
+        )
+        min_mtime = (
+            created - timedelta(seconds=120)
+            if isinstance(created, datetime)
+            else None
+        )
+        path = find_live_recording(capture.replays_dir, min_mtime=min_mtime)
+        if path is None or path == capture.recording_path:
+            return
+        previous = capture.recording_path
+        capture.recording_path = path
+        capture.first_found_at = utc_now()
+        capture.parser = LiveReplayParser(
+            path, self_entity_id=getattr(session, "self_vehicle_id", None)
+        )
+        capture.last_stat_signature = None
+        capture.header_ready = False
+        capture.last_poll_status = None
+        try:
+            self.recorder.diagnostic(
+                "info",
+                "live_recording_found",
+                battle_id=session.battle_id,
+                recording_path=str(path),
+                recording_archive_dir=str(path.parent),
+                exists=path.is_file(),
+                self_entity_id=getattr(session, "self_vehicle_id", None),
+                replaces=str(previous) if previous is not None else None,
+            )
+        except Exception:  # noqa: BLE001 - diagnostics must not break capture
+            pass
+
+    @staticmethod
+    def _live_stat_signature(path: Path) -> tuple[int, ...] | None:
+        try:
+            info = path.stat()
+        except OSError:
+            return None
+        if not stat_module.S_ISREG(info.st_mode):
+            return None
+        return (
+            int(info.st_size),
+            int(info.st_mtime_ns),
+            int(getattr(info, "st_ino", 0) or 0),
+        )
+
+    def _poll_live_replay(self, now: float) -> None:
+        if not self.settings.live_replay:
+            return
+        active = self.sessionizer.current
+        if active is not None:
+            capture = self._ensure_live_capture(active, now)
+        elif self._live_capture is not None and not self._live_capture.finalized:
+            capture = self._live_capture
+        else:
+            return
+        try:
+            self._poll_live_capture(capture, now, force=False, final=False)
+        except Exception as exc:  # noqa: BLE001 - live capture must not break watch
+            self._log_live_poll_error(capture.session.battle_id, "poll", exc)
+
+    def _poll_live_capture(
+        self,
+        capture: LiveCapture,
+        now: float,
+        *,
+        force: bool = False,
+        final: bool = False,
+    ) -> None:
+        session = capture.session
+        interval = self._live_interval(self.settings.live_poll_seconds)
+        if force or now - capture.last_discovery_monotonic >= interval:
+            if capture.recording_path is None:
+                self._discover_live_recording(capture, now)
+            elif (
+                capture.parser is not None
+                and capture.parser.header is None
+                and capture.parser.bytes_read_total == 0
+            ):
+                # Nothing was parsed from the previous candidate yet; a newer
+                # recording directory for this battle may have appeared.
+                self._discover_live_recording(capture, now, allow_replace=True)
+        parser = capture.parser
+        if parser is not None:
+            self_entity_id = getattr(session, "self_vehicle_id", None)
+            if self_entity_id is not None and parser.self_entity_id != int(
+                self_entity_id
+            ):
+                parser.self_entity_id = int(self_entity_id)
+                capture.data_version += 1
+                capture.pending_publish = True
+                capture.pending_export = True
+                try:
+                    self.recorder.diagnostic(
+                        "info",
+                        "live_replay_self_bound",
+                        battle_id=session.battle_id,
+                        self_entity_id=parser.self_entity_id,
+                        data_version=capture.data_version,
+                    )
+                except Exception:  # noqa: BLE001
+                    pass
+            signature = self._live_stat_signature(parser.path)
+            should_poll = force
+            if not should_poll:
+                if signature != capture.last_stat_signature:
+                    should_poll = True
+                elif (
+                    signature is None
+                    and capture.last_poll_status
+                    in ("waiting", "missing", "error", None)
+                    and now - capture.last_poll_monotonic >= interval
+                ):
+                    should_poll = True
+                elif (
+                    signature is not None
+                    and capture.last_poll_status in ("error", None)
+                    and now - capture.last_poll_monotonic >= interval
+                ):
+                    should_poll = True
+            if should_poll:
+                self._run_live_poll(capture, parser, signature, now)
+
+        status = self._live_status(capture, capture.last_poll_status)
+        status_key = self._live_status_key(status)
+        status_changed = status_key != capture.status_key
+        capture.status = status
+        if status_changed:
+            capture.status_key = status_key
+            capture.pending_publish = True
+
+        if (
+            parser is not None
+            and parser.header is not None
+            and (parser.packet_count > 0 or force or final)
+        ):
+            self._publish_live_capture(
+                capture,
+                now,
+                force=force or final,
+                final=final,
+                status_changed=status_changed,
+            )
+        elif capture.pending_publish or status_changed:
+            # No publishable payload snapshot yet (waiting, header without
+            # complete packets, error): publish the status only.
+            capture.payload = None
+            self._set_movement_status(status, payload=None)
+            capture.last_publish_monotonic = now
+            capture.published_count += 1
+            capture.pending_publish = False
+
+    def _run_live_poll(
+        self,
+        capture: LiveCapture,
+        parser: LiveReplayParser,
+        signature: tuple[int, ...] | None,
+        now: float,
+    ) -> None:
+        capture.poll_count += 1
+        capture.last_poll_monotonic = now
+        result = parser.poll()
+        capture.last_stat_signature = signature
+        capture.last_poll_status = result.status
+        capture.header_ready = bool(result.header_ready)
+        battle_id = capture.session.battle_id
+        if result.reset:
+            capture.reset_count_seen += 1
+            capture.payload = None
+            try:
+                self.recorder.diagnostic(
+                    "warning"
+                    if result.status == "error"
+                    else "info",
+                    "live_replay_reset",
+                    battle_id=battle_id,
+                    reason=result.reset_reason,
+                    status=result.status,
+                    recording_path=str(parser.path),
+                    generation=parser.generation,
+                )
+            except Exception:  # noqa: BLE001
+                pass
+        if result.changed:
+            capture.poll_changed_count += 1
+            capture.data_version += 1
+            capture.last_new_data_monotonic = now
+            capture.pending_publish = True
+            capture.pending_export = True
+        if (
+            result.status == "live"
+            and result.header_ready
+            and not capture.first_live_logged
+        ):
+            capture.first_live_logged = True
+            try:
+                self.recorder.diagnostic(
+                    "info",
+                    "live_replay_started",
+                    battle_id=battle_id,
+                    recording_path=str(parser.path),
+                    packet_count=result.packet_count,
+                    clock=result.clock,
+                    size=result.size,
+                    data_version=capture.data_version,
+                )
+            except Exception:  # noqa: BLE001
+                pass
+        error_text = result.error or parser.last_protocol_error
+        if error_text:
+            if capture.last_error != error_text:
+                try:
+                    self.recorder.diagnostic(
+                        "warning",
+                        "live_replay_error",
+                        battle_id=battle_id,
+                        status=result.status,
+                        error=error_text,
+                        packet_count=result.packet_count,
+                        tail_bytes=result.tail_bytes,
+                    )
+                except Exception:  # noqa: BLE001
+                    pass
+            capture.last_error = error_text
+        elif result.status == "live":
+            capture.last_error = None
+
+    def _export_live_capture(
+        self,
+        capture: LiveCapture,
+        *,
+        gated: Any,
+        payload: dict[str, Any] | None,
+        write_payload: bool,
+        live_dir: Path,
+        map_name: Any,
+        mode: Any,
+        origin: Any,
+        now: float,
+    ) -> bool:
+        session = capture.session
+        try:
+            info = export_live_replay(
+                capture.parser,
+                live_dir,
+                battle_id=session.battle_id,
+                map_name=map_name,
+                mode=mode,
+                origin=origin,
+                gated=gated,
+                payload=payload,
+                write_payload=write_payload,
+            )
+            capture.exported_at = iso_utc(utc_now())
+            capture.last_export_info = info
+            capture.last_export_error = None
+            capture.last_export_error_logged = None
+            capture.export_count += 1
+            capture.last_export_monotonic = now
+            capture.pending_export = False
+            return True
+        except Exception as exc:  # noqa: BLE001 - export must not break publish
+            capture.last_export_error = str(exc)
+            capture.pending_export = False
+            if capture.last_export_error_logged != capture.last_export_error:
+                capture.last_export_error_logged = capture.last_export_error
+                try:
+                    self.recorder.diagnostic(
+                        "warning",
+                        "live_replay_export_failed",
+                        battle_id=session.battle_id,
+                        error=str(exc),
+                        live_dir=str(live_dir),
+                    )
+                except Exception:  # noqa: BLE001
+                    pass
+            return False
+
+    def _publish_live_capture(
+        self,
+        capture: LiveCapture,
+        now: float,
+        *,
+        force: bool,
+        final: bool,
+        status_changed: bool,
+    ) -> None:
+        parser = capture.parser
+        if parser is None or parser.header is None:
+            return
+        if parser.packet_count == 0 and not (force or final):
+            # Header only so far: the status carries the "no packets yet" reason;
+            # an empty payload snapshot is not published until packets arrive.
+            return
+        session = capture.session
+        publish_interval = self._live_interval(self.settings.live_publish_seconds)
+        export_interval = self._live_interval(
+            self.settings.live_export_seconds, minimum=0.5
+        )
+        due_publish = force or (
+            capture.pending_publish
+            and (
+                status_changed
+                or now - capture.last_publish_monotonic >= publish_interval
+            )
+        )
+        due_export = final or (
+            capture.pending_export
+            and (
+                status_changed
+                or now - capture.last_export_monotonic >= export_interval
+            )
+        )
+        if not (due_publish or due_export):
+            return
+        poll_status_name = self._live_status_name(capture.last_poll_status)
+        has_packets = parser.packet_count > 0
+        # Dashboard invariant: a live payload exists only while the status
+        # advertises live_coordinates == "available". With only a header or a
+        # protocol error, the status is published without a payload.
+        available = has_packets and poll_status_name in ("live", "stale")
+        live_dir = capture.battle_dir / "live_replay"
+        map_name = getattr(session, "map", None)
+        mode = getattr(session, "mode", None)
+        origin = getattr(session, "replay_started_at", None)
+        gated = None
+        payload: dict[str, Any] | None = None
+        if available:
+            stale_seconds = (
+                round(max(0.0, now - capture.last_new_data_monotonic), 3)
+                if capture.last_new_data_monotonic
+                else 0.0
+            )
+            file_info = {
+                "capture_status": poll_status_name,
+                "data_version": capture.data_version,
+                "stale_seconds": stale_seconds,
+                "live_dir": str(live_dir),
+            }
+            gated = compute_gated_replay(parser, map_name=map_name, mode=mode)
+            payload = build_live_payload(
+                parser,
+                battle_id=session.battle_id,
+                map_name=map_name,
+                mode=mode,
+                origin=origin,
+                gated=gated,
+                artifact_dir=live_dir,
+                file_info=file_info,
+            )
+        capture.payload = payload
+        if due_export:
+            if has_packets:
+                if gated is None:
+                    gated = compute_gated_replay(parser, map_name=map_name, mode=mode)
+                self._export_live_capture(
+                    capture,
+                    gated=gated,
+                    payload=payload,
+                    write_payload=available,
+                    live_dir=live_dir,
+                    map_name=map_name,
+                    mode=mode,
+                    origin=origin,
+                    now=now,
+                )
+            else:
+                # Header only (or a protocol error before the first complete
+                # packet): there is nothing to export.
+                capture.pending_export = False
+        status = self._live_status(capture, capture.last_poll_status)
+        capture.status = status
+        if due_publish:
+            self._set_movement_status(status, payload=payload)
+            capture.last_publish_monotonic = now
+            capture.published_count += 1
+            capture.pending_publish = False
+
+    def _finalize_live_capture(
+        self, session: BattleSession, *, capture: LiveCapture | None = None
+    ) -> dict[str, Any]:
+        cap = capture
+        if (
+            cap is None
+            and self._live_capture is not None
+            and self._live_capture.session is session
+        ):
+            cap = self._live_capture
+        if not self.settings.live_replay:
+            return {
+                "battle_id": session.battle_id,
+                "enabled": False,
+                "present": False,
+                "read_during_battle": False,
+                "exported": False,
+                "status": "disabled",
+                "status_name": "disabled",
+                "reason": "live preliminary replay reading disabled (--no-live-replay)",
+            }
+        if cap is None:
+            cap = LiveCapture(
+                session=session,
+                battle_dir=self.base_dir / "battles" / session.battle_id,
+                replays_dir=self.sources.get("replays_dir"),
+            )
+        if cap.summary is not None and cap.finalized:
+            return cap.summary
+        try:
+            self._poll_live_capture(
+                cap, time.monotonic(), force=True, final=True
+            )
+        except Exception as exc:  # noqa: BLE001 - finalization must continue
+            cap.last_error = f"{type(exc).__name__}: {exc}"
+            self._log_live_poll_error(session.battle_id, "finalize", exc)
+        parser = cap.parser
+        exported = bool(cap.export_count > 0 and cap.exported_at)
+        status_name = (
+            (cap.status or {}).get("status")
+            or self._live_status_name(cap.last_poll_status)
+        )
+        summary: dict[str, Any] = {
+            "battle_id": session.battle_id,
+            "enabled": True,
+            "present": cap.recording_path is not None,
+            "recording_path": str(cap.recording_path)
+            if cap.recording_path is not None
+            else None,
+            "read_during_battle": self._live_was_read(cap),
+            "exported": exported,
+            "live_dir": str(cap.battle_dir / "live_replay") if exported else None,
+            "status": cap.last_poll_status,
+            "status_name": status_name,
+            "packet_count": parser.packet_count if parser is not None else 0,
+            "bytes_consumed": parser.bytes_consumed if parser is not None else 0,
+            "tail_bytes": parser.tail_bytes if parser is not None else 0,
+            "clock": parser.last_clock if parser is not None else None,
+            "data_version": cap.data_version,
+            "polls": cap.poll_count,
+            "changed_polls": cap.poll_changed_count,
+            "published": cap.published_count,
+            "exports": cap.export_count,
+            "resets": cap.reset_count_seen,
+            "exported_at": cap.exported_at,
+            "last_export_error": cap.last_export_error,
+            "last_error": cap.last_error,
+            "finalized_at": iso_utc(utc_now()),
+        }
+        if cap.last_export_info is not None:
+            summary["artifacts"] = {
+                "live_dir": cap.last_export_info.get("live_dir"),
+                "files": cap.last_export_info.get("files"),
+                "battle_json": cap.last_export_info.get("battle_json"),
+                "live_state_json": cap.last_export_info.get("live_state_json"),
+                "movement_csv": cap.last_export_info.get("movement_csv"),
+                "summary_md": cap.last_export_info.get("summary_md"),
+            }
+        cap.summary = summary
+        cap.finalized = True
+        if self._live_capture is cap:
+            self._live_capture = None
+        self._live_history.append(summary)
+        try:
+            self.recorder.diagnostic(
+                "info"
+                if cap.last_error is None and cap.last_export_error is None
+                else "warning",
+                "live_replay_finalized",
+                battle_id=session.battle_id,
+                recording_path=summary.get("recording_path"),
+                read_during_battle=summary.get("read_during_battle"),
+                exported=exported,
+                live_dir=summary.get("live_dir"),
+                packet_count=summary.get("packet_count"),
+                bytes_consumed=summary.get("bytes_consumed"),
+                tail_bytes=summary.get("tail_bytes"),
+                clock=summary.get("clock"),
+                data_version=summary.get("data_version"),
+                polls=summary.get("polls"),
+                published=summary.get("published"),
+                exports=summary.get("exports"),
+                resets=summary.get("resets"),
+                status=status_name,
+                last_export_error=summary.get("last_export_error"),
+                last_error=summary.get("last_error"),
+            )
+        except Exception:  # noqa: BLE001
+            pass
+        return summary
 
     def _flush_movement_diagnostics(self) -> None:
         """Write worker diagnostics from the watcher thread only."""
@@ -872,7 +1621,14 @@ class Watcher:
         worker: bool = False,
     ) -> None:
         with self._movement_lock:
-            self.movement_status = dict(status)
+            active = self.sessionizer.current
+            late_post_for_other_battle = (
+                active is not None
+                and active.battle_id != status.get("battle_id")
+                and status.get("source") == "post_battle_decode"
+            )
+            if not late_post_for_other_battle:
+                self.movement_status = dict(status)
         if self.dashboard is not None:
             try:
                 self.dashboard.publish_movement(dict(status), payload=payload)
@@ -906,6 +1662,7 @@ class Watcher:
             replay = arena.get("replay_path") or session.replay_path
         base: dict[str, Any] = {
             "battle_id": session.battle_id,
+            "source": "post_battle_decode",
             "live_coordinates": "unavailable",
             "provenance": "unavailable",
             "replay_name": Path(str(replay)).name if replay else None,
@@ -970,6 +1727,7 @@ class Watcher:
         started = time.monotonic()
         base: dict[str, Any] = {
             "battle_id": battle_id,
+            "source": "post_battle_decode",
             "live_coordinates": "unavailable",
             "provenance": "unavailable",
             "replay_name": replay_name,
@@ -1078,371 +1836,6 @@ class Watcher:
                 break
             thread.join(timeout=remaining)
 
-    # --------------------------------------------------------- live replay view
-    def _publish_live_replay(
-        self, status: dict[str, Any], payload: dict[str, Any] | None = None
-    ) -> None:
-        self._live_replay_status = dict(status)
-        if payload is not None:
-            self._live_replay_payload = payload
-        if self.dashboard is not None:
-            try:
-                self.dashboard.publish_live_replay(dict(status), payload=payload)
-            except Exception as exc:  # noqa: BLE001 - display must not stop capture
-                self._record_dashboard_error(exc)
-
-    def _publish_live_replay_positions(
-        self, parser: LiveReplayParser, battle_id: str
-    ) -> None:
-        """Push small current-position updates without rebuilding the full tracks."""
-        if self.dashboard is None or parser.packet_count <= 0:
-            return
-        entity_ids = set(parser.roster)
-        if parser.self_entity_id is not None:
-            entity_ids.add(parser.self_entity_id)
-        if not entity_ids:
-            return
-
-        # The parser maintains this index incrementally; avoid rescanning the
-        # entire (ever-growing) movement history on every fast watcher tick.
-        latest = {
-            entity: parser.latest_movements[entity]
-            for entity in entity_ids
-            if entity in parser.latest_movements
-        }
-
-        current_packet = parser.packet_count - 1
-        positions: list[dict[str, Any]] = []
-        signature_rows: list[tuple[Any, ...]] = []
-        for entity in sorted(latest):
-            movement = latest[entity]
-            relation = parser.relation(entity)
-            if relation not in ("self", "ally", "enemy", "roster_unknown"):
-                continue
-            # Apply the same visibility gate both at the movement frame and now.
-            if not parser.is_entity_exposed(entity, movement.packet_index):
-                continue
-            if not parser.is_entity_exposed(entity, current_packet):
-                continue
-            if relation == "enemy":
-                visible_start = parser.current_visible_start(entity)
-                if visible_start is None or movement.packet_index < visible_start:
-                    continue
-
-            entry = parser.roster.get(entity)
-            nickname = (entry.nickname if entry and entry.nickname else parser.entity_name(entity))
-            position = {
-                "time": round(movement.time, 3),
-                "packet_index": movement.packet_index,
-                "x": round(movement.x, 3),
-                "y": round(movement.y, 3),
-                "z": round(movement.z, 3),
-                "yaw_deg": round(movement.yaw * 57.29577951308232, 3),
-                "pitch_deg": round(movement.pitch * 57.29577951308232, 3),
-                "roll_deg": round(movement.roll * 57.29577951308232, 3),
-                "error_x": round(movement.error_x, 3),
-                "error_y": round(movement.error_y, 3),
-                "error_z": round(movement.error_z, 3),
-                "volatile": bool(movement.volatile),
-                "provenance": "observed",
-            }
-            positions.append({
-                "entity_id": entity,
-                "nickname": nickname,
-                "relation": relation,
-                "exposed": True,
-                "position": position,
-            })
-            signature_rows.append((entity, movement.packet_index, position["x"], position["z"]))
-
-        signature = tuple(signature_rows)
-        if signature == self._live_replay_position_signature:
-            return
-        self._live_replay_position_signature = signature
-        self.dashboard.publish_live_positions({
-            "battle_id": battle_id,
-            "packet_count": parser.packet_count,
-            "positions": positions,
-        })
-
-    def _find_live_recording(self, session: BattleSession) -> Path | None:
-        replay_root = self.sources.get("replays_dir")
-        if replay_root is None or not Path(replay_root).is_dir():
-            return None
-        started = session.replay_started_at
-        started_epoch = started.timestamp() if started is not None else None
-        candidates: list[tuple[float, Path]] = []
-        try:
-            for path in Path(replay_root).glob("recording_*.tbreplay/data.replay"):
-                try:
-                    stat = path.stat()
-                except OSError:
-                    continue
-                # Reject stale recordings left by an earlier battle. The client
-                # creates this directory around StartRecording; a small margin
-                # accommodates filesystem timestamp granularity.
-                if started_epoch is not None and stat.st_mtime < started_epoch - 30.0:
-                    continue
-                candidates.append((stat.st_mtime, path))
-        except OSError:
-            return None
-        return max(candidates, key=lambda row: row[0])[1] if candidates else None
-
-    def _poll_live_replay(self) -> None:
-        """Incrementally read the active recording and publish gated tracks."""
-        if self.dashboard is None:
-            return
-        session = self.sessionizer.current
-        if session is None:
-            return
-        now = time.monotonic()
-        if self._live_replay_battle_id != session.battle_id:
-            self._live_replay_battle_id = session.battle_id
-            self._live_replay_parser = None
-            self._live_replay_payload = None
-            self._live_replay_signature = None
-            self._live_replay_last_scan = 0.0
-            self._live_replay_last_build = 0.0
-            self._live_replay_position_signature = None
-            self._publish_live_replay({
-                "battle_id": session.battle_id,
-                "status": "waiting_for_recording",
-                "reason": "Ожидание recording_*.tbreplay/data.replay после начала записи боя.",
-                "provenance": "unavailable",
-            })
-
-        parser = self._live_replay_parser
-        if parser is None:
-            if now - self._live_replay_last_scan >= 0.5:
-                self._live_replay_last_scan = now
-                recording_path = self._find_live_recording(session)
-                if recording_path is not None:
-                    parser = LiveReplayParser(
-                        recording_path, self_entity_id=session.self_vehicle_id
-                    )
-                    self._live_replay_parser = parser
-            if parser is None:
-                waiting = {
-                    "battle_id": session.battle_id,
-                    "status": "waiting_for_recording",
-                    "reason": "Файл активной записи data.replay пока не появился.",
-                    "provenance": "unavailable",
-                }
-                if waiting != self._live_replay_status:
-                    self._publish_live_replay(waiting)
-                return
-
-        parser.self_entity_id = session.self_vehicle_id
-        poll = parser.poll()
-        if poll.status != "error" and poll.header_ready and parser.self_entity_id is not None:
-            self._publish_live_replay_positions(parser, session.battle_id)
-        if poll.status == "error":
-            failed = {
-                "battle_id": session.battle_id,
-                "status": "error",
-                "reason": poll.error or "Не удалось разобрать поток data.replay.",
-                "provenance": "live_replay_recording",
-                "packet_count": parser.packet_count,
-                "recording_path": str(parser.path),
-            }
-            if failed != self._live_replay_status:
-                self._publish_live_replay(failed)
-            return
-        if parser.header is None or not poll.header_ready:
-            waiting = {
-                "battle_id": session.battle_id,
-                "status": "waiting_for_header",
-                "reason": "Ожидание полного заголовка активного реплея.",
-                "provenance": "live_replay_recording",
-                "recording_path": str(parser.path),
-            }
-            if waiting != self._live_replay_status:
-                self._publish_live_replay(waiting)
-            return
-        if parser.packet_count <= 0:
-            waiting = {
-                "battle_id": session.battle_id,
-                "status": "waiting_for_packets",
-                "reason": "Заголовок прочитан; ожидание первых пакетов движения.",
-                "provenance": "live_replay_recording",
-                "recording_path": str(parser.path),
-            }
-            if waiting != self._live_replay_status:
-                self._publish_live_replay(waiting)
-            return
-        if session.self_vehicle_id is None:
-            waiting = {
-                "battle_id": session.battle_id,
-                "status": "waiting_for_player_identity",
-                "reason": "Ожидание идентификатора машины игрока из игрового лога.",
-                "provenance": "live_replay_recording",
-                "packet_count": parser.packet_count,
-                "recording_path": str(parser.path),
-            }
-            if waiting != self._live_replay_status:
-                self._publish_live_replay(waiting)
-            return
-
-        signature = (
-            parser.generation,
-            parser.packet_count,
-            session.self_vehicle_id,
-            session.mode,
-            session.map,
-            session.replay_started_at.isoformat() if session.replay_started_at else None,
-        )
-        if signature == self._live_replay_signature:
-            return
-        if now - self._live_replay_last_build < 0.35:
-            return
-        try:
-            gated = compute_gated_replay(
-                parser, map_name=session.map, mode=session.mode
-            )
-            payload = build_live_payload(
-                parser,
-                battle_id=session.battle_id,
-                map_name=session.map,
-                mode=session.mode,
-                origin=session.replay_started_at,
-                gated=gated,
-                recent_actions=2000,
-                file_info={
-                    "stale_seconds": round(
-                        max(0.0, (utc_now() - parser.last_stat_mtime).total_seconds()), 3
-                    ) if parser.last_stat_mtime is not None else None,
-                },
-            )
-        except Exception as exc:  # noqa: BLE001 - keep the collector alive
-            failed = {
-                "battle_id": session.battle_id,
-                "status": "error",
-                "reason": f"Ошибка live-разбора реплея: {exc}",
-                "provenance": "live_replay_recording",
-                "packet_count": parser.packet_count,
-                "recording_path": str(parser.path),
-            }
-            if failed != self._live_replay_status:
-                self._publish_live_replay(failed)
-            return
-
-        self._live_replay_signature = signature
-        self._live_replay_last_build = now
-        vehicles = payload.get("vehicles") or []
-        tracks = payload.get("tracks") or {}
-        status = {
-            "battle_id": session.battle_id,
-            "status": "live",
-            "reason": None,
-            "provenance": "live_replay_recording",
-            "updated_at": payload.get("generated_at"),
-            "map": session.map,
-            "packet_count": parser.packet_count,
-            "vehicle_count": len(vehicles),
-            "visible_vehicle_count": sum(1 for item in vehicles if item.get("position")),
-            "tracked_vehicle_count": sum(1 for item in tracks.values() if item.get("point_count", 0)),
-            "point_count": payload.get("total_track_points", 0),
-            "action_count": (payload.get("action_summary") or {}).get("total", 0),
-            "recording_path": str(parser.path),
-        }
-        self._publish_live_replay(status, payload)
-
-    def _finalize_live_replay(self, session: BattleSession) -> bool:
-        """Write a final, visibility-gated live replay bundle beside the battle."""
-        parser = self._live_replay_parser
-        if parser is None or self._live_replay_battle_id != session.battle_id:
-            status = {
-                "battle_id": session.battle_id,
-                "status": "unavailable",
-                "reason": "Во время боя не удалось получить активный data.replay.",
-                "provenance": "unavailable",
-            }
-            self._publish_live_replay(status)
-            return False
-        parser.self_entity_id = session.self_vehicle_id
-        try:
-            # Read the final complete packet prefix once more after UNLOADED.
-            parser.poll()
-            if parser.header is None or parser.packet_count <= 0:
-                raise RuntimeError("в активной записи нет разобранных пакетов")
-            gated = compute_gated_replay(
-                parser, map_name=session.map, mode=session.mode
-            )
-            live_dir = self.base_dir / "battles" / session.battle_id / "live_replay"
-            payload = build_live_payload(
-                parser,
-                battle_id=session.battle_id,
-                map_name=session.map,
-                mode=session.mode,
-                origin=session.replay_started_at,
-                gated=gated,
-                artifact_dir=live_dir,
-                recent_actions=2000,
-            )
-            payload["status"] = "ready"
-            export_live_replay(
-                parser,
-                live_dir,
-                battle_id=session.battle_id,
-                map_name=session.map,
-                mode=session.mode,
-                origin=session.replay_started_at,
-                gated=gated,
-                payload=payload,
-                write_payload=True,
-            )
-            vehicles = payload.get("vehicles") or []
-            tracks = payload.get("tracks") or {}
-            status = {
-                "battle_id": session.battle_id,
-                "status": "ready",
-                "reason": None,
-                "provenance": "live_replay_recording",
-                "updated_at": payload.get("generated_at"),
-                "finished_at": iso_utc(utc_now()),
-                "map": session.map,
-                "packet_count": parser.packet_count,
-                "vehicle_count": len(vehicles),
-                "visible_vehicle_count": sum(1 for item in vehicles if item.get("position")),
-                "tracked_vehicle_count": sum(1 for item in tracks.values() if item.get("point_count", 0)),
-                "point_count": payload.get("total_track_points", 0),
-                "action_count": (payload.get("action_summary") or {}).get("total", 0),
-                "recording_path": str(parser.path),
-                "live_replay_dir": str(live_dir),
-            }
-            self._publish_live_replay(status, payload)
-            self._live_replay_parser = None
-            return True
-        except Exception as exc:  # noqa: BLE001 - final export is best-effort
-            self._publish_live_replay({
-                "battle_id": session.battle_id,
-                "status": "error",
-                "reason": f"Не удалось сохранить live-треки: {exc}",
-                "provenance": "live_replay_recording",
-                "recording_path": str(parser.path),
-            })
-            return False
-
-    def _live_replay_status_for(
-        self, active: BattleSession | None, last: BattleSession | None
-    ) -> dict[str, Any]:
-        status = dict(self._live_replay_status)
-        if active is not None and status.get("battle_id") != active.battle_id:
-            return {
-                "battle_id": active.battle_id,
-                "status": "waiting_for_recording",
-                "reason": "Ожидание активной записи data.replay.",
-                "provenance": "unavailable",
-            }
-        if active is None and last is not None and status.get("battle_id") != last.battle_id:
-            return {
-                "battle_id": last.battle_id,
-                "status": "unavailable",
-                "reason": "Для последнего боя live-траектории не сохранены.",
-                "provenance": "unavailable",
-            }
-        return status
-
     def _dashboard_state(self) -> dict[str, Any]:
         active = self.sessionizer.current
         last = self.sessionizer.last_session
@@ -1470,7 +1863,6 @@ class Watcher:
             "local_time_offset": self.sessionizer.local_offset
             or self.initial_offset,
             "movement": self._movement_status_for(active, last),
-            "live_replay": self._live_replay_status_for(active, last),
         }
 
     def _tail_stats_payload(self) -> dict[str, Any]:
@@ -1546,6 +1938,10 @@ class Watcher:
             },
             "process_last": self.process_sample,
             "warnings": self.sources["warnings"],
+            "live_replay": {
+                "enabled": bool(self.settings.live_replay),
+                "battles": list(self._live_history),
+            },
         }
         self.recorder.write_templates(self.templates.to_dict())
         self.recorder.close(status=self.stop_reason, stats=stats)

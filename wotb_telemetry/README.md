@@ -2,10 +2,13 @@
 
 Read-only external telemetry collector for **World of Tanks Blitz** (Lesta,
 Windows). It measures what live battle data is actually obtainable from the
-clean client, records it with provenance, deliberately leaves unsupported fields
-unavailable, and after a battle closes can decode the retained replay into the
-recording player's own-vehicle movement for the live dashboard's movement
-square.
+clean client, records it with provenance and deliberately leaves unsupported
+fields unavailable. While a battle is open it incrementally reads the client's
+own preliminary replay recording (`replays\recording_<nick>.tbreplay\data.replay`)
+and publishes only a visibility-gated live view of vehicles, movement and
+visible actions. After the battle closes it decodes the retained finalized
+`.tbreplay` into the recording player's own-vehicle movement for the dashboard
+movement square.
 
 Phase 1 findings, timing measurements, and the source/adapter contract are in
 [`../DATA_SOURCES.md`](../DATA_SOURCES.md).
@@ -25,18 +28,28 @@ Phase 1 findings, timing measurements, and the source/adapter contract are in
   artifact validation), `cybermap` (post-battle movement validation) and
   `rudnikiv2` (dashboard capture) — with snapshots, live module events, artifact
   appearance and metadata association.
-- Live source fields: lifecycle, mode, map, self entity id, team slot, observer
-  flag, replay recording markers, vehicle-leave observations, partial module
-  state, self-leave marker, derived duration.
-- The diagnostic log by itself still does not expose positions, HP, angles or combat actions. With `watch --ui`, the separate active `recording_*.tbreplay/data.replay` stream is parsed incrementally for live tracks and public combat actions; enemies remain visibility-gated.
-- Live tracks contain only observed frames: the recorder vehicle and allies are available continuously, while enemy coordinates are exposed only during confirmed visibility intervals. Visibility gaps split tracks rather than being interpolated.
+- Live diagnostic log fields: lifecycle, mode, map, self entity id, team slot,
+  observer flag, replay recording markers, vehicle-leave observations, partial
+  module state, self-leave marker, derived duration.
+- Live preliminary recording fields (visibility-gated, provenance
+  `live_replay_recording`, default on): own vehicle and roster allies are always
+  exposed; enemies only inside confirmed `Visibility=True` intervals
+  (positions, turret yaw, HP snapshots, shots, hits, damage, kills); non-roster
+  and camera entities are excluded; hidden attackers/killers are redacted to
+  `unknown`; enemy tracks split at visibility gaps. Raw recording bytes are
+  never published or exported.
+- The diagnostic log itself has no HP, positions, angles, shots/hits/damage,
+  kills/deaths, roster/names, spotting or capture state. Those gameplay fields
+  are available live only through the gated recording view above, never from
+  the log, and the finalized `.tbreplay` archive is never opened during a
+  battle. `--no-live-replay` disables the preliminary recording reader; live
+  positions then stay `unavailable` until post-battle decode.
 - Post-battle movement square: with `watch --ui`, after a battle closes as
   `UNLOADED` and artifacts are associated, a background worker runs the separate
   `blitz_replay` decoder as a subprocess and writes `movement.json` with the
   recorder vehicle's X/Z track and event markers. `--no-replay-decode` disables
   automatic decoding; `wotb_telemetry movement` builds the same file manually.
-  The finalized archive is decoded post-battle for the legacy own-vehicle view;
-  the active raw data.replay is parsed separately for visibility-gated live tracks.
+  Finalized replay contents are still never read while a battle is open.
 - Live collector receive delay with the current build (Win32 directory-change
   notifications + 5 ms active-log stat check + 250 ms fallback poll) was
   measured in three real rating battles: 1.2-22.2 ms across 98 events, 1.7-8.4
@@ -48,8 +61,9 @@ Phase 1 findings, timing measurements, and the source/adapter contract are in
   mismatches. Module parity remains unverified (the decoded replay JSON exposes
   no module data).
 - A local read-only real-time web interface is built in: `watch --ui` serves a
-  dashboard and JSON/SSE endpoints for live display, including the post-battle
-  movement square (X/Z grid, playback, event markers, filters).
+  dashboard and JSON/SSE endpoints for live display, including the live
+  all-vehicle movement/action panel (visibility-gated, no interpolation) and
+  the post-battle movement square (X/Z grid, playback, event markers, filters).
 - `Blitz XVM.exe` was statically inspected and rejected: it is an unsigned DLL
   injector/overlay with an embedded 32/64-bit inject payload and game-function
   hooks. It is not executed, integrated, or used as a source.
@@ -74,7 +88,8 @@ Training battle (2026-12-15, earlier 250 ms polling build): run
 The watcher started on `blitz-logs_20261215013449.txt`, the client rotated to
 `blitz-logs_20261215150822.txt`, and the battle was captured entirely from the
 new log. The zero-byte `recording_<player>.tbreplay` placeholder was recorded as
-metadata only; no replay content was read during the battle. That run directory
+metadata only in that run; the preliminary recording reader did not exist yet
+at that time. No finalized replay content was read during the battle. That run directory
 was produced before the run-manifest refresh and rotation diagnostic fixes, so
 its `run.json` and `battle_registered` diagnostic still name the old log and
 `status: "running"`; the battle artifacts and validation are complete. No
@@ -256,6 +271,10 @@ Watch options:
 --idle-exit SECONDS          stop after N idle seconds
 --offset-seconds N           override the replay filename time offset
 --no-replay-decode           with --ui, do not auto-run the post-battle decoder
+--no-live-replay             do not read recording_*.tbreplay/data.replay live
+--live-poll SECONDS          stat/poll interval for the live recording (default 0.5)
+--live-publish SECONDS       minimum seconds between live payload updates (default 1.0)
+--live-export SECONDS        minimum seconds between gated live exports (default 10.0)
 ```
 
 Examples:
@@ -306,14 +325,6 @@ directory, missing replay/decoded output or unreadable movement.
 
 ---
 
-## Live trajectories and battle-action history
-
-The live dashboard includes a separate X/Z map for the active battle. It can display all tracked vehicles or one selected vehicle, and the action feed includes the decoded live-replay events (shots, hits, damage and kills). The original post-battle movement square remains available for the recorder vehicle's finalized replay track.
-
-The live map reads only the currently growing `recording_<nickname>.tbreplay/data.replay` file. Stored trajectory geometry uses observed movement frames without rewriting their coordinates. For display only, the newest trail segment and current vehicle marker are revealed smoothly between received snapshots; this does not change exported points. The recorder vehicle and allies are available continuously, while an enemy is shown only when the replay's visibility state is `True`. Hidden enemy positions and actions are not returned by the live API.
-
-The latest live payload is available at `/api/live-replay`; `/api/stream` sends a small `live_replay` notification and the browser fetches the newest payload separately. After finalization, a visibility-gated bundle is written to `battles/<battle_id>/live_replay/`.
-
 ## Live interface (real-time dashboard)
 
 Start the watcher with the local interface:
@@ -345,6 +356,19 @@ The page updates in real time over Server-Sent Events and shows:
 - header clock in local time with the UTC offset and a "last event" freshness
   indicator, so sparse periods in the game log are distinguishable from a stalled
   feed;
+- live all-vehicle panel (while a battle is open or its live capture is still
+  current): the square canvas draws observed, visibility-gated movement tracks
+  from `recording_<nick>.tbreplay/data.replay` (no interpolation; enemy tracks
+  are split into segments across visibility gaps), with a vehicle list
+  ("Машины боя": own vehicle, allies and only exposed enemies; hidden enemies
+  show "вне видимости" and no coordinates), per-vehicle visible position,
+  turret yaw, HP snapshot, distance/frame counts, and a feed of recent visible
+  actions (shots, hits, damage, kills, battle end) whose count is marked as
+  gated. Hidden vehicles are never drawn, hidden actions are suppressed, and
+  hidden attackers/killers are shown as `unknown`. The panel states provenance
+  `live_replay_recording`, packet/byte counters, stale age and the current
+  status (`waiting`, `live`, `stale`, `unavailable_live`, `error`); a
+  header-only recording or waiting state shows status only without a payload;
 - post-battle movement square ("Трек машины игрока в квадрате X/Z"): a square
   canvas with a neutral X/Z grid, the full own-vehicle track from the decoded
   replay (no interpolation between frames), start/end markers, event markers,
@@ -354,20 +378,35 @@ The page updates in real time over Server-Sent Events and shows:
   and leave) are on by default; `log` (lifecycle/modules) and `other` (other
   vehicles, warnings, map clearing) are off by default. Hover or click a canvas
   marker, or click a marker-list row, to show its details and jump to the
-  nearest track frame. During an active battle the panel states that live
-  coordinates are unavailable; after close, the movement worker status
-  (`pending`, `queued`, `decoding`, `ready`, `unavailable`, `error`) is shown.
+  nearest track frame. After close, the movement worker status (`pending`,
+  `queued`, `decoding`, `ready`, `unavailable`, `error`) is shown and the
+  square switches to the post-battle payload.
 
-Live replay data path: with `--ui`, the watcher locates the active
-`replays/recording_*.tbreplay/data.replay` file after `ReplayRecorder::StartRecording`
-and incrementally parses complete packets while the battle is running.
-The live parser applies the replay visibility gate before any payload reaches
-the dashboard or live export. The `/api/live-replay` endpoint serves the latest
-snapshot; `/api/stream` sends notifications when a new snapshot is available.
-At battle finalization the visibility-gated files are written under
-`battles/<battle_id>/live_replay/`. The separate post-battle decoder continues
-to build the legacy `movement.json` own-vehicle animation; `--no-replay-decode`
-disables only that post-battle worker.
+Movement data path has two explicit, separately provenanced stages:
+
+1. Live stage (during the battle, default on; `--no-live-replay` disables).
+   The watcher locates the newest `replays\recording_*.tbreplay\data.replay`
+   directory created/modified after the battle started, tails only complete
+   packets, and publishes a visibility-gated payload (`kind="live_replay"`,
+   provenance `live_replay_recording`). Own vehicle and roster allies are
+   always exposed; enemies only inside confirmed `Visibility=True` intervals;
+   non-roster and camera entities are excluded; hidden attackers/killers are
+   redacted and hidden events/frames suppressed; raw bytes are never published.
+   Publishing is throttled (`--live-publish`, default 1.0 s) and gated artifacts
+   are exported to `<battle_dir>/live_replay/` (`--live-export`, default 10.0 s).
+   The page fetches `/api/movement?battle_id=<id>` when a live status arrives
+   without an inlined payload.
+2. Post-battle stage (`--ui` with default `replay_decode=True`). After a battle
+   closes as `UNLOADED` and artifacts are associated, the watcher runs the
+   separate `blitz_replay` decoder as a subprocess on the finalized `.tbreplay`
+   (never during the battle), writes
+   `post_battle/<battle_id>/replay_decoded/` and the battle's `movement.json`,
+   and publishes a `movement` status/payload; this replaces the live payload in
+   the dashboard. `--no-replay-decode` disables the automatic worker and leaves
+   the status `unavailable` with a reason. Marker positions from live log events
+   and from replay events are mapped to the nearest own track frame (live events
+   within ±1.0 s, replay events within ±0.25 s; otherwise skipped) and carry
+   derived provenance.
 
 Data path: normalized events are pushed in-process immediately after the source
 line is parsed and its events are flushed to `events.jsonl`; state is pushed
@@ -391,11 +430,15 @@ Endpoints for future live graphs and other consumers:
 | `GET /api/state` | run, active/last battle, counters, latency, process/log/tail state, latest snapshot, movement status |
 | `GET /api/events?after=SEQ&limit=N` | newest `N` events with `seq > SEQ` (history capped at 2000, `limit` up to 2000) |
 | `GET /api/snapshots?limit=N` | newest `N` periodic snapshots (history capped at 600) |
-| `GET /api/movement?battle_id=ID` | movement payload for a battle published in this process (up to 4 kept, oldest evicted), or its status (`idle`, `pending`, ..., `ready`) if no payload is held |
+| `GET /api/movement?battle_id=ID` | movement payload for a battle published in this process (up to 4 kept, oldest evicted): live gated payload `kind="live_replay"` during the battle, post-battle own-vehicle payload after close; status (`idle`, `waiting`, `live`, `stale`, `unavailable_live`, `pending`, ..., `ready`, `error`) when no payload is held |
 | `GET /api/stream?after=SEQ` | SSE stream with `state`, `event` (framed with `id: <seq>`), `snapshot` and `movement` events; keepalive comments every 10 s |
 
 `movement` SSE frames carry `{"status": {...}, "payload": {...}|null}`; the
-payload is the same JSON written to `movement.json`.
+payload is the latest live gated payload (`kind="live_replay"`) or the same
+JSON written to `movement.json` after close. The live payload is only published
+when the status is `live` or `stale` and at least one complete packet exists;
+waiting/header-only/error statuses never carry a payload, and a post-battle
+status for a battle causes any later live publish for that battle to be ignored.
 
 A future graph added to the dashboard page can subscribe directly:
 
@@ -421,10 +464,13 @@ stalled subscriber whose queue fills is disconnected and resynchronizes on
 reconnect. For a quick raw look from a terminal:
 `curl.exe -N http://127.0.0.1:8765/api/stream`. The interface exists only
 while the watcher process runs; stopping the watcher stops the server and page
-updates. The diagnostic-log panels still show only fields present in the log.
-The separate live replay panel uses the active recording with its own
-`live_replay_recording` provenance and visibility gate; the legacy movement
-square remains explicitly labelled `post_battle_replay_decoded`.
+updates. Log-derived battle panels display only fields present in the log (lifecycle,
+mode, map, identity, modules); log-only fields remain `unknown`/`unavailable`
+there. The movement panel additionally consumes the visibility-gated live
+recording payload (`live_replay_recording`) during the battle and switches to
+the post-battle decoded replay payload (`post_battle_replay_decoded`) after
+finalization. Raw recording bytes and hidden-enemy state are never sent to the
+browser; only gated payloads are published.
 
 ---
 
@@ -479,7 +525,13 @@ telemetry_data/
       battles/
         <battle_id>/
           ... (same per-battle artifacts as scan)
-          movement.json            # post-battle movement square payload (optional)
+          live_replay/              # visibility-gated preliminary live view
+            battle.json             # ReplayBattle-shaped, blitz_replay.export layout
+            live_state.json         # latest gated dashboard payload (kind=live_replay)
+            summary.md
+            players.csv shots.csv hits.csv damage.csv kills.csv timeline.csv
+            movement.csv turret.csv visibility.csv
+          movement.json             # post-battle movement square payload (optional)
   post_battle/
     <battle_id>/
       replay_decoded/
@@ -489,6 +541,18 @@ telemetry_data/
           ... (shots.csv, hits.csv, damage.csv, kills.csv, players.csv, timeline.csv)
 ```
 
+`live_replay/` is written only while a battle is open (or at finalization),
+by default every 10 s when new packets arrived and at finalization; header-only
+recordings produce no files. Its files are a visibility-gated view in the same
+shape as decoded `blitz_replay` output: `battle.json`, `summary.md`, and
+`players.csv`, `shots.csv`, `hits.csv`, `damage.csv`, `kills.csv`,
+`timeline.csv`, `movement.csv`, `turret.csv`, `visibility.csv`, plus
+`live_state.json` with the dashboard payload (`kind: "live_replay"`,
+`provenance: "live_replay_recording"`, `visibility_policy`, `gating` counters
+and suppression summary). `battle.json` and `live_state.json` carry
+`content_read_during_battle: true` because the preliminary recording was read
+during the battle; `--no-live-replay` skips this reader entirely.
+
 `movement.json` is written by the watcher movement worker after a real-battle
 close (`UNLOADED`, default `replay_decode=True`) or by `wotb_telemetry
 movement`; the CLI decodes into `<battle_dir>/replay_decoded/` unless
@@ -496,7 +560,8 @@ movement`; the CLI decodes into `<battle_dir>/replay_decoded/` unless
 `[t, x, y, z]` in metres, no interpolation), `event_markers`, `time_alignment`,
 `marker_summary`, `replay_meta`, `player`, `source` and `decode` metadata.
 `source.decoded_dir` points at the decoded replay used, and
-`source.content_read_during_battle` is `false`.
+`source.content_read_during_battle` is `false` because the finalized
+`.tbreplay` archive was not opened during the battle.
 
 `raw.log` preserves the exact source lines. `raw_meta.jsonl` records line
 number, byte offset, delivery mode, and the date-inference flag. `events.jsonl`
@@ -521,7 +586,8 @@ consistency and provenance, not gameplay.
 | Module state | partial | `[Damaged]` / `[Destroyed] modules:` |
 | Self leave | observed | `VehiclesInBattle: player's vehicle leave world` |
 | Duration | derived | map-start (or CREATED) to earliest end marker |
-| Own-vehicle movement | post_battle | retained `*.tbreplay` decoded after close by `blitz_replay` (`movement.csv`, `battle.json`) |
+| Live vehicles, movement, turret yaw, visible actions, roster/visibility | live_replay | preliminary `recording_<nick>.tbreplay/data.replay` read incrementally, visibility-gated (`live_replay_recording`) |
+| Own-vehicle movement | post_battle | finalized `*.tbreplay` decoded after close by `blitz_replay` (`movement.csv`, `battle.json`) |
 
 Every event carries `provenance`, `delivery`, a source line reference, and a
 phase. Missing values stay `unknown`; unsupported values stay `unavailable`.
@@ -535,9 +601,16 @@ Important semantics:
 - `ClearVehicleMap size: N` is a map size, not a live participant count.
 - `Can't find proper shell type:` is a client warning, not a shot.
 - The `vehicleId` is a battle-local entity id, not an account or player name.
-- The finalized replay archive is decoded post-battle for the legacy movement
-  view. During battle, the separate active `data.replay` stream is parsed with
-  strict visibility gating; hidden enemy coordinates are never exposed.
+- Finalized replay archive contents are never opened during a battle. While a
+  battle is open the watcher incrementally reads only the client's preliminary
+  `recording_<nick>.tbreplay/data.replay`. That raw stream contains frames and
+  events of entities the player cannot see, so raw bytes are never published or
+  exported: own vehicle and roster allies are always exposed, enemies only
+  inside confirmed `Visibility=True` intervals, non-roster/camera entities are
+  excluded, hidden attackers/killers are redacted to `unknown`, hidden events
+  are suppressed, enemy tracks are split at visibility gaps and nothing is
+  interpolated. The post-battle movement square remains post-battle only and
+  uses the finalized replay after close.
 - Replay clock origin for movement markers is `ReplayRecorder::StartRecording`
   (not `battleStartTime`); without recording markers live log events are omitted
   from the track instead of guessed. Replay markers cover self-involving shots,
@@ -552,8 +625,9 @@ Important semantics:
 |---|---|
 | `sources/game_log.py` | incremental binary tail, rotation, backfill, parsed lines |
 | `sources/install.py` | client version from `game_info.xml` |
-| `sources/replays.py` | replay metadata only |
+| `sources/replays.py` | finalized replay metadata only |
 | `sources/results.py` | post-battle results metadata and index |
+| `live_replay.py` | incremental preliminary recording parser, visibility gating, live payload, gated artifacts, recording discovery |
 | `filewatch.py` | Win32 directory-change notifications via `ctypes` |
 | `parser.py` | line grammar and local-offset detection |
 | `sessionizer.py` | lifecycle state machine and event normalization |
@@ -561,9 +635,9 @@ Important semantics:
 | `buffer.py` | bounded event buffer; live lines flushed immediately after events |
 | `recorder.py` | battle directories, JSONL/CSV, summary, validation |
 | `validation.py` | provenance/order/identity checks |
-| `watcher.py` | live orchestration, low-latency wake loop, post-battle movement worker, shutdown |
+| `watcher.py` | live orchestration, low-latency wake loop, gated live recording capture, post-battle movement worker, shutdown |
 | `movement.py` | post-battle replay decode subprocess, own track/alignment/markers, `movement.json` |
-| `dashboard.py`, `dashboard.html` | local read-only HTTP + SSE server and real-time dashboard page with movement square |
+| `dashboard.py`, `dashboard.html` | local read-only HTTP + SSE server and real-time dashboard page with live gated movement/action panel and post-battle movement square |
 | `scanner.py` | offline run through the same pipeline |
 | `comparison.py` | post-battle live-vs-replay comparison from decoded JSON |
 | `capabilities.py` | machine-readable field matrix |
@@ -576,12 +650,21 @@ are periodic because there is no stream of continuous state. The wake loop waits
 on Win32 directory notifications and checks the active log's size every 5 ms, so
 appends and rotations are picked up without waiting for the 250 ms fallback poll.
 Each live line's events are flushed to disk immediately; the bounded buffer only
-batches events produced by that line. A battle is finalized after the artifact
-grace window. With the dashboard attached and `replay_decode=True`, the watcher
-then starts one daemon worker thread per closed `UNLOADED` battle that runs the
-separate `blitz_replay` decoder as a subprocess, builds the movement payload,
-writes `movement.json`, and publishes status/payload; the worker never writes
-the recorder directly and the watcher joins it (bounded) on shutdown.
+batches events produced by that line. The preliminary recording is polled on
+file-stat changes (default every 0.5 s, coalesced), parsed incrementally from the
+last complete packet offset, published to the dashboard at most every 1 s and
+exported at most every 10 s (only when new bytes arrived), with a final poll and
+export at battle finalization. A battle is finalized after the artifact grace
+window (with a final gated poll/export after close and before association). With
+the dashboard attached
+and `replay_decode=True`, the watcher then starts one daemon worker thread per
+closed `UNLOADED` battle that runs the separate `blitz_replay` decoder as a
+subprocess on the finalized archive, builds the movement payload, writes
+`movement.json`, and publishes status/payload; the worker never writes the
+recorder directly and the watcher joins it (bounded) on shutdown. `arena.json`
+records `live_replay` metadata and `content_read_during_battle`; the battle's
+`summary.json` notes whether gated live artifacts were saved, and
+`run_summary.json` includes the `live_replay.battles` capture history.
 
 ---
 
@@ -602,15 +685,22 @@ fallback, tailer cleanup on shutdown, and an end-to-end synthetic log scan.
 The dashboard tests cover event ordering, bounded subscriber overflow, HTTP/SSE
 endpoints, `Last-Event-ID` resumption, busy wildcard-port skipping,
 watcher-to-dashboard live publishing of events, state and snapshots, movement
-status/payload eviction, SSE `movement` frames, `/api/movement`, and the
-local-time/polling/movement UI hooks. The movement tests cover the replay
-decoder subprocess runner (success/failure/missing/empty/timeout), track
-reading without interpolation, recording-start time alignment and its
-StopRecording-minus-last-frame fallback, omission of live markers without a time
-origin, live/replay marker categories and tolerances, payload/marker ID
-stability, the `movement` CLI (replay and decoded-dir paths, error exit code 2),
-and the watcher worker (success, failure, missing replay, `--no-replay-decode`
-gating). There are 84 tests, all passing.
+status/payload eviction, live/post-battle payload races and late-live
+suppression, SSE `movement` frames, `/api/movement`, and the
+local-time/polling/movement UI hooks. The live replay tests cover incremental
+growth/tail/reset/identity handling, packet deduplication, arena and entity
+visibility gating, secret-field redaction, non-roster/camera exclusion, payload
+shape/rounding/actions, gated artifact export and recording discovery. The
+movement tests cover the replay decoder subprocess runner (success/failure/
+missing/empty/timeout), track reading without interpolation, recording-start
+time alignment and its StopRecording-minus-last-frame fallback, omission of live
+markers without a time origin, live/replay marker categories and tolerances,
+payload/marker ID stability, the `movement` CLI (replay and decoded-dir paths,
+error exit code 2), and the watcher worker (success, failure, missing replay,
+`--no-replay-decode` gating). Watcher live integration tests run a synthetic
+recording through discovery (`waiting`), header-only status, incremental bursts,
+hidden/visible/hidden enemy gating, live export, finalization metadata and notes,
+post-battle takeover, and `--no-live-replay`. There are 107 tests, all passing.
 
 A separate synthetic latency benchmark is in `tools/bench_watch_latency.py`; it
 writes only to a temporary directory and compares the default wake path,
@@ -638,26 +728,43 @@ py -3.14 -m compileall -q wotb_telemetry tests
    any source-silence gaps. The three current-build rating battles measured
    1.2-8.4 ms receive delay; this is not the same as the client's own flush
    latency.
-6. During a battle, verify that the live X/Z panel starts updating from
-   `data.replay`, and use the selector to switch between all tracked vehicles
-   and one vehicle. Confirm that enemy tracks contain only confirmed-visible
-   intervals and that visibility gaps are not joined.
-7. Verify that shots, hits, damage and kills appear in the live action history.
-   After the battle, confirm that the visibility-gated bundle is written to
-   `battles/<battle_id>/live_replay/` and that the legacy post-battle movement
-   decoder still produces the recorder vehicle track.
+6. With `--ui` and live replay enabled (default), confirm the live panel shows
+   `live_replay_recording`, the recording path, packet/byte counters, self and
+   ally markers, and enemies only while visible. Hidden frames must never
+   appear; `--no-live-replay` must leave live coordinates `unavailable_live`.
+   Check `live_replay/` artifacts and `arena.json` `live_replay` metadata.
+7. Compare the closed battle against the finalized post-battle replay with the
+   separate replay parser and `wotb_telemetry compare`; finalized archive
+   contents are never opened while the battle is open.
+8. With `--ui` and replay decoding enabled (default), wait for artifact
+   association and the movement worker: the square should show status `ready`
+   (`готово (после боя)`), the replay filename, point/frame counts, provenance
+   `post_battle_replay_decoded`, and filters/markers, replacing the live view.
+   If the replay was not auto-decoded, run `wotb_telemetry movement` on the
+   closed battle directory.
 
 ---
 
 ## Legal boundary
 
 This tool is read-only and local. It does not modify game files, inject code,
-bypass anti-cheat, read process memory, intercept network traffic, parse replay
-contents during a battle, automate gameplay, or obtain information unavailable to
-the player. Third-party overlays/mods are excluded and are not used as a source.
+bypass anti-cheat, read process memory, intercept network traffic, automate
+gameplay, or open finalized `.tbreplay` archives while a battle is open.
+Third-party overlays/mods are excluded and are not used as a source.
 `Blitz XVM.exe` in the repository root was inspected statically only and
 rejected: it is an unsigned DLL injector/overlay (`CreateRemoteThread` import,
 embedded 32/64-bit inject DLLs, game-function hook strings). It is not launched,
-integrated, or used. Post-battle replay/results material is used only after the
-battle has closed, for validation/control and the neutral movement square; it is
-never read during a battle.
+integrated, or used.
+
+During an open battle the collector reads the client's own preliminary
+`recording_<nick>.tbreplay/data.replay` stream incrementally. That stream is
+written by the game itself and contains frames/events of entities the player
+cannot see; the collector's visibility gate exposes own vehicle and roster allies
+always, enemies only inside confirmed `Visibility=True` intervals, excludes
+non-roster/camera entities, redacts hidden attackers/killers and suppresses
+hidden events. Raw bytes and hidden-enemy state are never published, written to
+artifacts or sent to the browser. This is a deliberate, documented boundary
+choice made at the user's request; it does not use injection, memory reads,
+network interception or screen reading. Finalized replay/results material is
+used only after the battle has closed, for validation/control and the neutral
+movement square; finalized archive contents are never read during a battle.

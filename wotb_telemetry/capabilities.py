@@ -1,9 +1,12 @@
 """Static capability matrix for the clean 26.12.1 client.
 
 This matrix is deliberately conservative. A field is only marked ``observed``
-when real battle log lines were seen and parsed. Anything that exists only in
-replays, battle results, the UI, process memory or the network protocol is not
-live telemetry and is marked accordingly.
+when real battle log lines were seen and parsed. Replay-only fields are
+``post_battle``; fields that are absent from the log but available in a
+visibility-gated form from the preliminary ``recording_*.tbreplay/data.replay``
+stream are ``live_replay`` with provenance ``live_replay_recording``. Anything
+that exists only in the UI, process memory or the network protocol is not live
+telemetry and is marked accordingly.
 """
 
 from __future__ import annotations
@@ -140,10 +143,10 @@ FIELDS: list[dict[str, str]] = [
         "latency": "-",
         "gaps": "not present in the log",
         "notes": (
-            "live vehicle positions are unavailable; reading partial replay data "
-            "live would expose enemy state the player cannot see and is prohibited. "
-            "A post-battle own-vehicle track is listed separately under "
-            "post_battle_own_vehicle_movement"
+            "live vehicle positions from the diagnostic log are unavailable; "
+            "visibility-gated positions from the preliminary recording are "
+            "listed separately under live_vehicle_positions. A post-battle "
+            "own-vehicle track is listed under post_battle_own_vehicle_movement"
         ),
     },
     {
@@ -168,8 +171,9 @@ FIELDS: list[dict[str, str]] = [
         "notes": (
             "own-vehicle X/Z track (no interpolation) plus markers from "
             "self-involving replay events and live log events mapped to the nearest "
-            "own track frame; displayed in the dashboard movement square. Live "
-            "coordinates remain unavailable."
+            "own track frame; displayed in the dashboard movement square after the "
+            "battle closes. Live log coordinates remain unavailable; live "
+            "recording coordinates are listed under live_vehicle_positions."
         ),
     },
     {
@@ -180,7 +184,11 @@ FIELDS: list[dict[str, str]] = [
         "update": "-",
         "latency": "-",
         "gaps": "not present in the log",
-        "notes": "post-battle replay only",
+        "notes": (
+            "not present in the live log; visibility-gated turret yaw from the "
+            "preliminary recording is listed under live_turret_angles; hull "
+            "angles remain post-battle replay only"
+        ),
     },
     {
         "field": "shots_hits_penetration_damage",
@@ -190,7 +198,11 @@ FIELDS: list[dict[str, str]] = [
         "update": "-",
         "latency": "-",
         "gaps": "not present in the log",
-        "notes": "post-battle replay only; shell-type warnings are client errors, not shots",
+        "notes": (
+            "not present in the live log; visibility-gated shots, hits, damage "
+            "and kills from the preliminary recording are listed under "
+            "live_visible_actions; shell-type warnings are client errors, not shots"
+        ),
     },
     {
         "field": "kills_deaths",
@@ -200,7 +212,11 @@ FIELDS: list[dict[str, str]] = [
         "update": "-",
         "latency": "-",
         "gaps": "onLeaveWorld has no cause and is not a death signal",
-        "notes": "post-battle replay or battle results only",
+        "notes": (
+            "not present in the live log; visibility-gated kills from the "
+            "preliminary recording are listed under live_visible_actions; "
+            "post-battle replay or battle results only"
+        ),
     },
     {
         "field": "player_names_and_roster",
@@ -210,7 +226,11 @@ FIELDS: list[dict[str, str]] = [
         "update": "-",
         "latency": "-",
         "gaps": "not present in the log",
-        "notes": "post-battle replay and battle results only",
+        "notes": (
+            "not present in the live log; public arena roster/vehicle list from "
+            "the preliminary recording is listed under live_roster_and_visibility; "
+            "post-battle replay and battle results only for the log itself"
+        ),
     },
     {
         "field": "spotting_vision",
@@ -220,7 +240,11 @@ FIELDS: list[dict[str, str]] = [
         "update": "-",
         "latency": "-",
         "gaps": "not present in the log",
-        "notes": "post-battle replay only, if present there",
+        "notes": (
+            "not present in the live log; visibility gating uses Visibility "
+            "property packets from the preliminary recording "
+            "(live_roster_and_visibility); the log itself does not carry spotting"
+        ),
     },
     {
         "field": "capture_points_flags",
@@ -249,8 +273,84 @@ FIELDS: list[dict[str, str]] = [
         "provenance": "observed after battle",
         "update": "created at StopRecording, finalized shortly after",
         "latency": "historical creation within 2 s for 35/38; one live battle: creation +0.13 s, finalization +9.4 s",
-        "gaps": "file may already exist during the battle; contents are not read live",
-        "notes": "metadata and post-battle parsing only",
+        "gaps": (
+            "file may already exist during the battle; finalized archive contents "
+            "are never read live (the preliminary recording_*.tbreplay/data.replay "
+            "is read incrementally by the gated live_replay reader)"
+        ),
+        "notes": "metadata and post-battle parsing only; finalized archive contents are never opened during a battle",
+    },
+    {
+        "field": "live_vehicle_positions",
+        "status": "live_replay",
+        "source": "preliminary recording_*.tbreplay/data.replay read incrementally by live_replay",
+        "provenance": "live_replay_recording",
+        "update": "event (new complete packets on file change); publish throttled, default 1 s",
+        "latency": (
+            "bounded by the client's flush to data.replay (observed about 1-5 s, "
+            "bursty); an incomplete trailing packet stays buffered until the next poll"
+        ),
+        "gaps": (
+            "requires a growing recording_*.tbreplay/data.replay; enemies only "
+            "inside confirmed Visibility=True intervals; non-roster and camera "
+            "entities excluded; hidden intervals split enemy tracks; no interpolation"
+        ),
+        "notes": (
+            "own vehicle and roster allies always exposed; enemies only while "
+            "confirmed visible; raw recording bytes are never published or exported"
+        ),
+    },
+    {
+        "field": "live_turret_angles",
+        "status": "live_replay",
+        "source": "preliminary recording_*.tbreplay/data.replay read incrementally by live_replay",
+        "provenance": "live_replay_recording",
+        "update": "event (new complete packets on file change)",
+        "latency": "same as live_vehicle_positions",
+        "gaps": (
+            "turret yaw only (raw, radians, degrees), latest visible value per "
+            "vehicle; enemy turret yaw gated by visibility; stale hidden values "
+            "are dropped; hull angles are not published live"
+        ),
+        "notes": "no interpolation; hidden turret packets are counted and suppressed",
+    },
+    {
+        "field": "live_visible_actions",
+        "status": "live_replay",
+        "source": (
+            "visibility-gated events from the preliminary recording: shots, hits, "
+            "damage, kills, battle_end and score ticks"
+        ),
+        "provenance": "live_replay_recording",
+        "update": "event (new complete packets on file change); recent feed capped",
+        "latency": "same as live_vehicle_positions",
+        "gaps": (
+            "only events whose referenced vehicles are exposed are published; "
+            "hidden attackers/killers are redacted to unknown or the event is "
+            "suppressed; non-roster references are excluded; score ticks are capped"
+        ),
+        "notes": (
+            "gated events/artifacts share the decoded-replay layout; raw stream "
+            "events of hidden enemies are never published"
+        ),
+    },
+    {
+        "field": "live_roster_and_visibility",
+        "status": "live_replay",
+        "source": (
+            "public arena roster/vehicle list and Visibility property packets in "
+            "the preliminary recording"
+        ),
+        "provenance": "live_replay_recording",
+        "update": "event (new complete packets on file change)",
+        "latency": "same as live_vehicle_positions",
+        "gaps": (
+            "public arena configuration types are passed through; entity-gated "
+            "arena types are filtered entry-by-entry; unknown arena types 8 and 23 "
+            "are suppressed conservatively; entities without a Visibility toggle "
+            "report visibility='unknown'"
+        ),
+        "notes": "roster, names and teams come from public arena info and are used for gating",
     },
 ]
 
@@ -260,6 +360,10 @@ OBSERVED_LIVE_FIELDS = [
 
 UNAVAILABLE_FIELDS = [
     field["field"] for field in FIELDS if field["status"] == "unavailable"
+]
+
+LIVE_REPLAY_FIELDS = [
+    field["field"] for field in FIELDS if field["status"] == "live_replay"
 ]
 
 

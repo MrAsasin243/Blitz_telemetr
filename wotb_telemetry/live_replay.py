@@ -251,7 +251,6 @@ class LiveReplayParser:
     # ------------------------------------------------------------------ state
     def _init_state(self) -> None:
         self.movements: list[Movement] = []
-        self.latest_movements: dict[int, Movement] = {}
         self.turret_yaws: list[TurretYaw] = []
         self.health: list[HealthUpdate] = []
         self.health_snapshots: list[HealthSnapshot] = []
@@ -647,8 +646,6 @@ class LiveReplayParser:
     def _merge_batch(self, packets: list[Packet]) -> None:
         events = parse_events(packets)
         self.movements.extend(events.movements)
-        for movement in events.movements:
-            self.latest_movements[movement.entity] = movement
         self.turret_yaws.extend(events.turret_yaws)
         self.health.extend(events.health)
         self.health_snapshots.extend(events.health_snapshots)
@@ -988,6 +985,7 @@ def compute_gated_replay(
         data = arena_event.data if isinstance(arena_event.data, dict) else {}
         included = True
         replacement: Any = arena_event
+        suppressed_reason: str | None = None
         if event_type in _PUBLIC_ARENA_TYPES:
             included = True
         elif event_type == 5:
@@ -1069,7 +1067,7 @@ def compute_gated_replay(
                 int(player), arena_event.packet_index
             )
             if not included and player is not None:
-                bump_reason(parser.suppression_reason(int(player)))
+                suppressed_reason = parser.suppression_reason(int(player))
         elif event_type == 17:
             entries = [
                 entry
@@ -1107,16 +1105,9 @@ def compute_gated_replay(
                     )
                 )
         else:
-            if event_type not in (16,) or "player" not in locals():
-                bump_reason(f"arena_event_{event_type}")
-            elif locals().get("player") is None:
-                bump_reason(f"arena_event_{event_type}")
+            bump_reason(suppressed_reason or f"arena_event_{event_type}")
 
     # --- kills (from arena type 6, redacted consistently) ------------------
-    raw_kills: dict[tuple[int, int, int | None], Kill] = {}
-    for kill in parser.kills:
-        key = (kill.packet_index, kill.victim, kill.killer)
-        raw_kills[key] = kill
     for arena_event in events.arena_events:
         if arena_event.event_type != 6:
             continue
@@ -1271,7 +1262,9 @@ def _replace_arena_data(arena_event: Any, data: dict[str, Any]) -> Any:
         kind=arena_event.kind,
         payload_field=arena_event.payload_field,
         data=data,
-        raw_body=arena_event.raw_body,
+        # Drop the original protobuf bytes: redacted kill actors must not
+        # remain recoverable from the raw body kept on the object.
+        raw_body=b"",
     )
 
 
@@ -1341,6 +1334,7 @@ def _relation_label(relation: str) -> str:
         "enemy": "противник",
         "roster_unknown": "ростер (команда unknown)",
         "non_roster": "вне ростера",
+        "unknown": "неизвестно",
     }.get(relation, relation)
 
 
@@ -1496,9 +1490,6 @@ def build_live_payload(
         point_count = sum(len(segment) for segment in segments)
         total_track_points += point_count
         if point_count:
-            common = sorted(
-                {segment[0][0] for segment in segments if segment}
-            )
             times_first = min(segment[0][0] for segment in segments if segment)
             times_last = max(segment[-1][0] for segment in segments if segment)
         else:
@@ -1538,6 +1529,8 @@ def build_live_payload(
                 "turret_yaw": turret_payload,
                 "hp": hp_payload,
                 "frames_exposed": frame_count,
+                "first_time": first_time,
+                "last_time": last_time,
                 "distance_m": state.distance if state is not None else None,
                 "shots": state.shots if state is not None else None,
                 "hits": state.hits if state is not None else None,
@@ -1660,8 +1653,18 @@ def build_live_payload(
                 "reason_name": battle.finish_reason_name,
             },
         )
+    suppressed_movements = {"hidden_enemy": 0, "non_roster": 0, "camera": 0}
+    for movement in parser.movements:
+        if parser.is_entity_exposed(movement.entity, movement.packet_index):
+            continue
+        reason = parser.suppression_reason(movement.entity)
+        if reason in suppressed_movements:
+            suppressed_movements[reason] += 1
     raw_actions.sort(key=lambda item: (item[0], item[1], item[2]))
-    actions = [item[4] for item in raw_actions[-max(0, recent_actions):]]
+    if recent_actions > 0:
+        actions = [item[4] for item in raw_actions[-recent_actions:]]
+    else:
+        actions = []
     action_counts: dict[str, int] = {}
     for _t, _p, _i, kind, _item in raw_actions:
         action_counts[kind] = action_counts.get(kind, 0) + 1
@@ -1686,9 +1689,12 @@ def build_live_payload(
             "time": round(tick.time, 3),
         }
 
+    # Caller-supplied extras go first so they can never replace the fixed
+    # security-relevant source fields below (note, header, paths, counters).
     file_info = dict(file_info or {})
-    stale_seconds = file_info.get("stale_seconds")
+    stale_seconds = file_info.pop("stale_seconds", None)
     source_payload: dict[str, Any] = {
+        **file_info,
         "type": "live_replay_recording",
         "recording_path": str(parser.path),
         "recording_archive_dir": str(parser.path.parent),
@@ -1723,7 +1729,6 @@ def build_live_payload(
             "боя; в вывод попадают только полные пакеты и только разрешённое "
             "политикой видимости состояние."
         ),
-        **{k: v for k, v in file_info.items() if k != "stale_seconds"},
     }
 
     battle_end_payload = None
@@ -1795,9 +1800,9 @@ def build_live_payload(
                 "shots": gating["shots"]["suppressed"],
                 "hits": gating["hits"]["suppressed"],
                 "kills": gating["kills"]["suppressed"],
-                "enemy_movement_frames": gating["suppressed_by_reason"].get("hidden_enemy", 0),
-                "non_roster_frames": gating["suppressed_by_reason"].get("non_roster", 0),
-                "camera_frames": gating["suppressed_by_reason"].get("camera", 0),
+                "enemy_movement_frames": suppressed_movements["hidden_enemy"],
+                "non_roster_frames": suppressed_movements["non_roster"],
+                "camera_frames": suppressed_movements["camera"],
             },
         },
         "scores": {
@@ -2101,6 +2106,75 @@ def export_live_replay(
         "visibility_csv": str(out / "visibility.csv"),
         "summary_md": str(out / "summary.md"),
     }
+
+
+def find_live_recording(
+    replays_dir: Path | str | None,
+    *,
+    min_mtime: datetime | float | None = None,
+) -> Path | None:
+    """Locate the newest ``recording_*.tbreplay/data.replay`` stream.
+
+    Returns the ``data.replay`` path even if the directory exists but the file
+    has not been flushed yet. ``min_mtime`` filters out stale recording folders
+    left over from an earlier battle (the path/directory mtime must be at or
+    after the threshold, with 120 s tolerance applied by the caller).
+    """
+    if replays_dir is None:
+        return None
+    root = Path(replays_dir)
+    if not root.is_dir():
+        return None
+    threshold: float | None = None
+    if isinstance(min_mtime, datetime):
+        moment = min_mtime
+        if moment.tzinfo is None:
+            moment = moment.replace(tzinfo=timezone.utc)
+        threshold = moment.timestamp()
+    elif isinstance(min_mtime, (int, float)):
+        threshold = float(min_mtime)
+
+    candidates: list[tuple[int, float, int, int, str, Path]] = []
+    try:
+        directories = list(root.glob("recording_*.tbreplay"))
+    except OSError:
+        return None
+    for directory in directories:
+        try:
+            if not directory.is_dir():
+                continue
+            directory_stat = directory.stat()
+            data_path = directory / "data.replay"
+            try:
+                data_stat = data_path.stat()
+                data_ok = data_path.is_file()
+                data_mtime = data_stat.st_mtime if data_ok else 0.0
+                data_ns = data_stat.st_mtime_ns if data_ok else 0
+                data_size = data_stat.st_size if data_ok else 0
+            except OSError:
+                data_ok = False
+                data_mtime = 0.0
+                data_ns = 0
+                data_size = 0
+            newest = max(directory_stat.st_mtime, data_mtime)
+            if threshold is not None and newest < threshold:
+                continue
+            candidates.append(
+                (
+                    1 if data_ok else 0,
+                    newest,
+                    data_ns,
+                    data_size,
+                    directory.name,
+                    data_path,
+                )
+            )
+        except OSError:
+            continue
+    if not candidates:
+        return None
+    candidates.sort()
+    return candidates[-1][5]
 
 
 def parse_live_recording_file(

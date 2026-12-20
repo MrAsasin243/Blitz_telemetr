@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from . import __version__
-from .capabilities import FIELDS, OBSERVED_LIVE_FIELDS, UNAVAILABLE_FIELDS
+from .capabilities import FIELDS, LIVE_REPLAY_FIELDS, OBSERVED_LIVE_FIELDS, UNAVAILABLE_FIELDS
 from .config import Settings
 from .discovery import resolve_sources
 from .monitor import ProcessMonitor, log_file_state
@@ -49,6 +49,10 @@ def _settings(args: argparse.Namespace) -> Settings:
         idle_exit_seconds=getattr(args, "idle_exit", None),
         local_offset_seconds=getattr(args, "offset_seconds", None),
         replay_decode=getattr(args, "replay_decode", True),
+        live_replay=getattr(args, "live_replay", True),
+        live_poll_seconds=getattr(args, "live_poll_seconds", 0.5),
+        live_publish_seconds=getattr(args, "live_publish_seconds", 1.0),
+        live_export_seconds=getattr(args, "live_export_seconds", 10.0),
     )
 
 
@@ -82,6 +86,11 @@ def _print_discovery(payload: dict[str, Any], as_json: bool) -> None:
         entry = next(item for item in FIELDS if item["field"] == name)
         print(f"  - {name:32s} {entry['status']:9s} {entry['source']}")
     print()
+    print("visibility-gated preliminary recording fields (live replay):")
+    for name in LIVE_REPLAY_FIELDS:
+        entry = next(item for item in FIELDS if item["field"] == name)
+        print(f"  - {name:32s} {entry['status']:11s} {entry['source']}")
+    print()
     print("not available live:")
     for name in UNAVAILABLE_FIELDS:
         print(f"  - {name}")
@@ -110,6 +119,7 @@ def cmd_discover(args: argparse.Namespace) -> int:
         "capabilities": FIELDS,
         "observed_live_fields": OBSERVED_LIVE_FIELDS,
         "unavailable_fields": UNAVAILABLE_FIELDS,
+        "live_replay_fields": LIVE_REPLAY_FIELDS,
     }
     _print_discovery(payload, args.json)
     return 0 if sources["log_path"] is not None else 2
@@ -396,6 +406,37 @@ def build_parser() -> argparse.ArgumentParser:
             "after a battle closes, do not run the separate post-battle replay "
             "decoder to build the movement square"
         ),
+    )
+    watch.add_argument(
+        "--no-live-replay",
+        dest="live_replay",
+        action="store_false",
+        default=True,
+        help=(
+            "do not incrementally read the preliminary recording data.replay "
+            "during a battle (live positions stay unavailable until post-battle decode)"
+        ),
+    )
+    watch.add_argument(
+        "--live-poll",
+        dest="live_poll_seconds",
+        type=float,
+        default=0.5,
+        help="stat/poll interval for the live recording file in seconds (default 0.5)",
+    )
+    watch.add_argument(
+        "--live-publish",
+        dest="live_publish_seconds",
+        type=float,
+        default=1.0,
+        help="minimum seconds between live dashboard payload updates (default 1.0)",
+    )
+    watch.add_argument(
+        "--live-export",
+        dest="live_export_seconds",
+        type=float,
+        default=10.0,
+        help="minimum seconds between gated live artifact exports (default 10.0)",
     )
     watch.set_defaults(func=cmd_watch)
 

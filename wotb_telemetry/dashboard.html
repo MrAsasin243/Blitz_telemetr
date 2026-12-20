@@ -195,43 +195,9 @@
   }
 
   .movement-panel { margin-top: 16px; }
-
-  .live-replay-panel { margin-top: 16px; }
-  .lr-layout { margin-top: 14px; display: grid; grid-template-columns: minmax(280px, 1.15fr) minmax(300px, .85fr); gap: 18px; align-items: start; }
-  .lr-map-wrap { position: relative; width: 100%; aspect-ratio: 1 / 1; min-width: 0; max-height: 680px; background: #080f1c; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
-  #lr-canvas { display: block; width: 100%; height: 100%; }
-  .lr-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; background: rgba(8, 12, 24, .72); }
-  .lr-overlay[hidden] { display: none; }
-  .lr-overlay-title { font-weight: 650; margin-bottom: 6px; }
-  .lr-overlay-text { max-width: 340px; color: var(--muted); font-size: 12.5px; white-space: pre-line; }
-  .lr-side { min-width: 0; }
-  .lr-status { color: var(--muted); font-size: 12.5px; margin-bottom: 10px; }
-  .lr-toolbar { display: flex; align-items: center; gap: 10px; margin: 10px 0; flex-wrap: wrap; color: var(--muted); font-size: 12px; }
-  .lr-toolbar select { min-width: 210px; max-width: 100%; padding: 7px 9px; color: var(--text); background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; font: inherit; }
-  .lr-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .lr-stat { min-width: 0; padding: 8px 10px; border: 1px solid var(--border-soft); border-radius: 9px; background: rgba(10, 15, 29, .45); }
-  .lr-stat-label { color: var(--faint); font-size: 10px; text-transform: uppercase; letter-spacing: .05em; }
-  .lr-stat-value { font: 12px var(--mono); overflow-wrap: anywhere; margin-top: 2px; }
-  .lr-legend { display: flex; flex-wrap: wrap; gap: 10px 14px; margin: 11px 0; color: var(--muted); font-size: 11px; }
-  .lr-legend-item { display: inline-flex; align-items: center; gap: 6px; }
-  .lr-legend-line { width: 17px; height: 3px; border-radius: 2px; display: inline-block; }
-  .lr-actions-wrap { margin-top: 13px; }
-  .lr-actions-head { color: var(--faint); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
-  .lr-actions { max-height: 360px; overflow: auto; border: 1px solid var(--border-soft); border-radius: 10px; background: rgba(8, 12, 24, .42); }
-  .lr-action { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 8px; padding: 7px 9px; border-bottom: 1px solid var(--border-soft); font-size: 11.5px; line-height: 1.35; }
-  .lr-action:last-child { border-bottom: 0; }
-  .lr-action-time { color: var(--faint); font: 11px var(--mono); white-space: nowrap; }
-  .lr-action-text { color: #cbd7ed; overflow-wrap: anywhere; }
-  .lr-action-type { color: var(--cyan); font-weight: 650; }
-  .lr-action-type.damage { color: var(--amber); }
-  .lr-action-type.kill { color: var(--red); }
-  .lr-action-type.hit { color: var(--green); }
-  .lr-footnote { margin-top: 10px; color: var(--faint); font-size: 11.5px; line-height: 1.45; }
-  .lr-live-badge { color: var(--green); border-color: rgba(61, 220, 151, .35); }
-  @media (max-width: 1080px) { .lr-layout { grid-template-columns: 1fr; } .lr-map-wrap { max-width: 620px; margin: 0 auto; } }
-
-  .mv-status-ready { color: var(--green); border-color: rgba(61, 220, 151, 0.35); }
-  .mv-status-queued, .mv-status-decoding, .mv-status-pending { color: var(--amber); border-color: rgba(255, 183, 3, 0.35); }
+  .mv-status-ready, .mv-status-live { color: var(--green); border-color: rgba(61, 220, 151, 0.35); }
+  .mv-status-queued, .mv-status-decoding, .mv-status-pending,
+  .mv-status-waiting, .mv-status-stale, .mv-status-unavailable_live { color: var(--amber); border-color: rgba(255, 183, 3, 0.35); }
   .mv-status-error { color: var(--red); border-color: rgba(255, 93, 115, 0.35); }
   .mv-layout {
     margin-top: 14px; display: grid;
@@ -314,6 +280,42 @@
   .mv-event-time { color: var(--muted); white-space: nowrap; flex: 0 0 auto; }
   .mv-event-label { color: var(--muted); overflow-wrap: anywhere; }
   .mv-footnote { margin-top: 10px; color: var(--faint); font-size: 11.5px; line-height: 1.45; }
+  .mv-live-block { margin-top: 10px; }
+  .mv-live-block[hidden], .mv-live-legend[hidden] { display: none; }
+  .mv-live-head { color: var(--faint); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+  .mv-live-legend { display: flex; flex-wrap: wrap; gap: 10px; color: var(--faint); font-size: 11px; margin-top: 8px; }
+  .mv-live-legend-item { display: inline-flex; align-items: center; gap: 5px; }
+  .mv-live-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: 0 0 auto; }
+  .mv-live-dot.self { background: #ffb703; }
+  .mv-live-dot.ally { background: #3ddc97; }
+  .mv-live-dot.enemy { background: #ff6b81; }
+  .mv-live-dot.unknown { background: #8b99b8; }
+  .mv-vehicle-list { max-height: 220px; overflow: auto; border: 1px solid var(--border-soft); border-radius: 10px; background: rgba(8, 12, 24, 0.4); }
+  .mv-vehicle-item {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; width: 100%;
+    text-align: left; padding: 6px 9px; background: transparent; border: 0;
+    border-bottom: 1px solid var(--border-soft); color: #cad6ee;
+    font: 11.5px/1.35 var(--mono); cursor: pointer;
+  }
+  .mv-vehicle-item:last-child { border-bottom: 0; }
+  .mv-vehicle-item:hover, .mv-vehicle-item.selected { background: rgba(76, 201, 240, 0.09); }
+  .mv-vehicle-item.selected { box-shadow: inset 2px 0 0 #4cc9f0; }
+  .mv-vehicle-name { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+  .mv-vehicle-rel { color: var(--faint); font-weight: 400; font-size: 10.5px; white-space: nowrap; }
+  .mv-vehicle-state { color: var(--muted); font-size: 10.5px; white-space: nowrap; }
+  .mv-vehicle-state.visible { color: var(--green); }
+  .mv-vehicle-state.hidden-state { color: var(--amber); }
+  .mv-vehicle-stats { grid-column: 1 / -1; color: var(--muted); font-size: 10.5px; overflow-wrap: anywhere; }
+  .mv-action-list { max-height: 200px; overflow: auto; border: 1px solid var(--border-soft); border-radius: 10px; background: rgba(8, 12, 24, 0.4); }
+  .mv-action-item {
+    display: flex; gap: 8px; width: 100%; text-align: left; align-items: baseline;
+    padding: 5px 9px; background: transparent; border: 0; border-bottom: 1px solid var(--border-soft);
+    color: #cad6ee; font: 11.5px/1.35 var(--mono); cursor: pointer;
+  }
+  .mv-action-item:last-child { border-bottom: 0; }
+  .mv-action-item:hover, .mv-action-item.selected { background: rgba(76, 201, 240, 0.09); }
+  .mv-action-time { color: var(--muted); white-space: nowrap; flex: 0 0 auto; }
+  .mv-action-label { color: var(--muted); overflow-wrap: anywhere; }
 
   footer {
     display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
@@ -336,96 +338,6 @@
     .mv-info-grid { grid-template-columns: 1fr; }
     .events-meta { display: none; }
   }
-
-  /* Neutral graphite theme. The grayscale filter also catches legacy hard-coded accents. */
-  :root {
-    --bg: #111315;
-    --bg-soft: #191c1f;
-    --panel: #202327;
-    --panel-2: #292d32;
-    --border: #3a3f45;
-    --border-soft: #2c3136;
-    --text: #e4e6e9;
-    --muted: #a7adb5;
-    --faint: #7d858e;
-    --cyan: #c2c7ce;
-    --green: #b7bdc4;
-    --amber: #c1c3c6;
-    --red: #b6b9bd;
-    --purple: #aeb4bb;
-  }
-  html { filter: grayscale(1); }
-  body {
-    background: linear-gradient(180deg, #1a1d20 0%, #111315 70%);
-  }
-  .topbar { background: rgba(17, 19, 21, .94); }
-  .brand-mark {
-    background: linear-gradient(145deg, #555b62, #34393f);
-    box-shadow: none;
-    border: 1px solid #656c74;
-  }
-  .panel {
-    background: linear-gradient(180deg, rgba(39, 43, 48, .98), rgba(29, 32, 36, .98));
-    box-shadow: 0 8px 22px rgba(0, 0, 0, .22);
-  }
-  .field, .metric, .mv-info, .lr-stat { background: rgba(13, 15, 17, .42); }
-  .table-wrap, .lr-actions, .mv-event-list { background: rgba(12, 14, 16, .52); }
-  .lr-map-wrap, .mv-square { background: #15181b; }
-  .lr-action-text { color: #d0d4d9; }
-  .lr-action-type, .lr-action-type.damage, .lr-action-type.kill, .lr-action-type.hit { color: #c5cad0; }
-  .lr-live-badge, .mv-status-ready, .status-chip.active { color: #d0d4d9; border-color: #697078; }
-  .mv-filter.on, .mv-filter[data-category].on { color: #d4d8dd; border-color: #626970; background: rgba(185, 192, 199, .10); }
-  .event-badge, .phase-badge, .status-chip { filter: grayscale(1); }
-  #lr-marker-canvas {
-    position: absolute;
-    inset: 0;
-    display: block;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-  }
-
-</style>
-<style id="lr-map-zoom-styles">
-  #lr-map-wrap {
-    position: relative;
-    cursor: grab;
-    user-select: none;
-    touch-action: none;
-  }
-  #lr-map-wrap.is-panning { cursor: grabbing; }
-  .lr-map-controls {
-    position: absolute;
-    z-index: 20;
-    top: 10px;
-    right: 10px;
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    padding: 5px;
-    border: 1px solid rgba(145, 153, 163, .32);
-    border-radius: 8px;
-    background: rgba(18, 21, 24, .88);
-    box-shadow: 0 3px 12px rgba(0, 0, 0, .28);
-    color: #d7dbe0;
-    font: 11px/1.2 Segoe UI, sans-serif;
-    pointer-events: auto;
-  }
-  .lr-map-controls button {
-    min-width: 29px;
-    height: 28px;
-    padding: 0 8px;
-    border: 1px solid #525960;
-    border-radius: 5px;
-    background: #292e33;
-    color: #e2e5e9;
-    font: 600 15px/1 Segoe UI, sans-serif;
-    cursor: pointer;
-  }
-  .lr-map-controls button:hover { background: #373d44; border-color: #7a838d; }
-  .lr-map-controls button:active { background: #202429; }
-  .lr-map-controls button:focus-visible { outline: 2px solid #aeb6bf; outline-offset: 2px; }
-  #lr-zoom-level { min-width: 56px; text-align: center; color: #b7bec7; font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
@@ -498,66 +410,11 @@
     </div>
   </section>
 
-
-  <section class="panel live-replay-panel" id="live-replay-panel">
-    <div class="panel-head">
-      <div>
-        <div class="eyebrow">Live replay</div>
-        <h2>Траектории танков и история боевых действий</h2>
-      </div>
-      <div class="badges">
-        <span class="phase-badge" id="lr-status-badge">Ожидание</span>
-        <span class="status-chip" id="lr-provenance">provenance: unavailable</span>
-      </div>
-    </div>
-    <div class="lr-layout">
-      <div class="lr-map-wrap" id="lr-map-wrap">
-        <canvas id="lr-canvas" width="720" height="720" aria-label="Live trajectories of visible tanks in X/Z coordinates"></canvas>
-        <canvas id="lr-marker-canvas" width="720" height="720" aria-hidden="true"></canvas>
-        <div class="lr-map-controls" id="lr-map-controls" role="group" aria-label="Управление масштабом карты">
-          <button type="button" id="lr-zoom-out" title="Отдалить" aria-label="Отдалить">−</button>
-          <span id="lr-zoom-level" aria-live="polite">—</span>
-          <button type="button" id="lr-zoom-in" title="Приблизить" aria-label="Приблизить">+</button>
-          <button type="button" id="lr-zoom-reset" title="Сбросить масштаб и центр" aria-label="Сбросить масштаб">Сброс</button>
-        </div>
-        <div class="lr-overlay" id="lr-overlay">
-          <div class="lr-overlay-title" id="lr-overlay-title">Ожидание записи реплея</div>
-          <div class="lr-overlay-text" id="lr-overlay-text">После начала записи боя появятся наблюдаемые координаты машин. Противники отображаются только в подтверждённой видимости.</div>
-        </div>
-      </div>
-      <div class="lr-side">
-        <div class="lr-status" id="lr-status-text">Ожидание активного data.replay.</div>
-        <div class="lr-toolbar">
-          <label for="lr-tank-select">Отображать:</label>
-          <select id="lr-tank-select" aria-label="Выбор траектории танка">
-            <option value="all">Все видимые танки</option>
-          </select>
-        </div>
-        <div class="lr-stats">
-          <div class="lr-stat"><div class="lr-stat-label">Машин с треком</div><div class="lr-stat-value" id="lr-vehicles">—</div></div>
-          <div class="lr-stat"><div class="lr-stat-label">Кадров координат</div><div class="lr-stat-value" id="lr-points">—</div></div>
-          <div class="lr-stat"><div class="lr-stat-label">Пакетов записи</div><div class="lr-stat-value" id="lr-packets">—</div></div>
-          <div class="lr-stat"><div class="lr-stat-label">Боевых событий</div><div class="lr-stat-value" id="lr-action-total">—</div></div>
-        </div>
-        <div class="lr-legend">
-          <span class="lr-legend-item"><span class="lr-legend-line" style="background:#4cc9f0"></span>игрок</span>
-          <span class="lr-legend-item"><span class="lr-legend-line" style="background:#3ddc97"></span>союзники</span>
-          <span class="lr-legend-item"><span class="lr-legend-line" style="background:#ff687e"></span>видимые противники</span>
-        </div>
-        <div class="lr-actions-wrap">
-          <div class="lr-actions-head">История боевых действий <span class="muted" id="lr-action-count"></span></div>
-          <div class="lr-actions" id="lr-actions"><div class="empty">События появятся после получения пакетов реплея.</div></div>
-        </div>
-      </div>
-    </div>
-    <div class="lr-footnote" id="lr-footnote">Источник: активный data.replay. Позиции строятся только по фактическим кадрам без интерполяции. Траектории противников разделяются на сегменты при потере видимости; скрытые координаты не публикуются.</div>
-  </section>
-
   <section class="panel movement-panel" id="movement-panel">
     <div class="panel-head">
       <div>
         <div class="eyebrow">Движение и события боя</div>
-        <h2>Трек машины игрока в квадрате X/Z</h2>
+        <h2>Движение машин в квадрате X/Z</h2>
       </div>
       <div class="badges">
         <span class="phase-badge" id="mv-status-badge">idle</span>
@@ -570,19 +427,19 @@
           <canvas id="mv-canvas" width="480" height="480" aria-label="Квадрат координат движения X/Z"></canvas>
           <div class="mv-overlay" id="mv-overlay">
             <div class="mv-overlay-title" id="mv-overlay-title">Ожидание боя</div>
-            <div class="mv-overlay-text" id="mv-overlay-text">Во время боя координаты в логе недоступны; после завершения боя здесь появится трек машины игрока из реплея.</div>
+            <div class="mv-overlay-text" id="mv-overlay-text">Во время боя видимые координаты читаются из предварительной записи реплея; после завершения боя здесь появится трек машины игрока из декодированного реплея.</div>
           </div>
         </div>
       </div>
       <div class="mv-side">
-        <div class="mv-status-text" id="mv-status-text">Координаты движения в реальном времени недоступны: игровой лог их не содержит.</div>
+        <div class="mv-status-text" id="mv-status-text">Ожидание боя: live-координаты появятся из предварительной записи recording_*.tbreplay/data.replay, когда она начнёт заполняться.</div>
         <div class="mv-info-grid">
-          <div class="mv-info"><div class="mv-info-label">Игрок / машина</div><div class="mv-info-value" id="mv-player">—</div></div>
-          <div class="mv-info"><div class="mv-info-label">Карта</div><div class="mv-info-value" id="mv-map">—</div></div>
-          <div class="mv-info"><div class="mv-info-label">Кадров трека</div><div class="mv-info-value" id="mv-points">—</div></div>
-          <div class="mv-info"><div class="mv-info-label">Длина пути (X/Z)</div><div class="mv-info-value" id="mv-length">—</div></div>
-          <div class="mv-info"><div class="mv-info-label">Координаты кадра X / Y / Z, м</div><div class="mv-info-value" id="mv-coords">—</div></div>
-          <div class="mv-info"><div class="mv-info-label">Время кадра</div><div class="mv-info-value" id="mv-time">—</div></div>
+          <div class="mv-info"><div class="mv-info-label" id="mv-label-player">Игрок / машина</div><div class="mv-info-value" id="mv-player">—</div></div>
+          <div class="mv-info"><div class="mv-info-label" id="mv-label-map">Карта</div><div class="mv-info-value" id="mv-map">—</div></div>
+          <div class="mv-info"><div class="mv-info-label" id="mv-label-points">Кадров трека</div><div class="mv-info-value" id="mv-points">—</div></div>
+          <div class="mv-info"><div class="mv-info-label" id="mv-label-length">Длина пути (X/Z)</div><div class="mv-info-value" id="mv-length">—</div></div>
+          <div class="mv-info"><div class="mv-info-label" id="mv-label-coords">Координаты кадра X / Y / Z, м</div><div class="mv-info-value" id="mv-coords">—</div></div>
+          <div class="mv-info"><div class="mv-info-label" id="mv-label-time">Время кадра</div><div class="mv-info-value" id="mv-time">—</div></div>
         </div>
         <div class="mv-controls" id="mv-controls" hidden>
           <button type="button" class="mv-btn" id="mv-play">▶ Воспроизвести (×4)</button>
@@ -602,14 +459,29 @@
           <span class="mv-legend-item"><span class="mv-legend-dot vehicle"></span>текущий кадр</span>
           <span class="mv-legend-item">ось X → вправо, ось Z → вверх; 1 клетка = шаг сетки, м</span>
         </div>
-        <div class="mv-selected" id="mv-selected">Трек появится после боя: наведите курсор на маркер или выберите событие в списке.</div>
+        <div class="mv-live-legend" id="mv-live-legend" hidden>
+          <span class="mv-live-legend-item"><span class="mv-live-dot self"></span>вы</span>
+          <span class="mv-live-legend-item"><span class="mv-live-dot ally"></span>союзник</span>
+          <span class="mv-live-legend-item"><span class="mv-live-dot enemy"></span>противник (видимый)</span>
+          <span class="mv-live-legend-item"><span class="mv-live-dot unknown"></span>команда unknown</span>
+          <span class="mv-live-legend-item">разрыв линии = интервал вне Visibility=True</span>
+        </div>
+        <div class="mv-live-block" id="mv-live-vehicles-wrap" hidden>
+          <div class="mv-live-head">Машины боя <span class="muted" id="mv-live-vehicles-count"></span></div>
+          <div class="mv-vehicle-list" id="mv-vehicle-list"></div>
+        </div>
+        <div class="mv-selected" id="mv-selected">Выберите машину или видимое действие: здесь появятся только опубликованные (прошедшие гейтинг видимости) данные.</div>
         <div class="mv-event-list-wrap" id="mv-event-list-wrap" hidden>
           <div class="mv-event-list-head">События на треке <span class="muted" id="mv-event-count"></span></div>
           <div class="mv-event-list" id="mv-event-list"></div>
         </div>
+        <div class="mv-live-block" id="mv-live-actions-wrap" hidden>
+          <div class="mv-live-head">Последние видимые действия <span class="muted" id="mv-live-actions-count"></span></div>
+          <div class="mv-action-list" id="mv-action-list"></div>
+        </div>
       </div>
     </div>
-    <div class="mv-footnote" id="mv-footnote">Игровой лог не содержит координат движения; live-позиции недоступны (provenance: unavailable). Ничего не дорисовывается и не интерполируется.</div>
+    <div class="mv-footnote" id="mv-footnote">Live-координаты читаются из предварительной записи recording_*.tbreplay/data.replay во время боя (provenance: live_replay_recording); после боя — из декодированного реплея (post_battle_replay_decoded). Ничего не дорисовывается и не интерполируется.</div>
   </section>
 
   <section class="panel events-panel">
@@ -639,7 +511,7 @@
 
   <footer>
     <span>Только наблюдаемые/производные данные из лога; неизвестные поля не подменяются.</span>
-    <span class="api-links">API: <a href="/api/state" target="_blank" rel="noopener">/api/state</a> · <a href="/api/events" target="_blank" rel="noopener">/api/events</a> · <a href="/api/snapshots" target="_blank" rel="noopener">/api/snapshots</a> · <a href="/api/movement" target="_blank" rel="noopener">/api/movement</a> · <a href="/api/live-replay" target="_blank" rel="noopener">/api/live-replay</a> · <code>/api/stream</code> (SSE)</span>
+    <span class="api-links">API: <a href="/api/state" target="_blank" rel="noopener">/api/state</a> · <a href="/api/events" target="_blank" rel="noopener">/api/events</a> · <a href="/api/snapshots" target="_blank" rel="noopener">/api/snapshots</a> · <a href="/api/movement" target="_blank" rel="noopener">/api/movement</a> · <code>/api/stream</code> (SSE)</span>
   </footer>
 </main>
 
@@ -658,22 +530,6 @@
     streamLive: false,
     syncingEvents: false,
     syncingState: false,
-    liveReplay: {
-      status: null,
-      statusKey: "",
-      battleId: null,
-      payload: null,
-      fetchedUpdatedAt: null,
-      fetching: false,
-      selectedEntity: "all",
-      actionsKey: "",
-      motion: Object.create(null),
-      trailAnimations: Object.create(null),
-      fastPositions: null,
-      fastPositionsPacket: -1,
-      view: null,
-      animationFrame: 0,
-    },
     movement: {
       status: null,
       statusKey: "",
@@ -682,6 +538,7 @@
       payloadKey: "",
       fetchedBattleId: null,
       fetching: false,
+      fetchKey: "",
       frame: 0,
       playing: null,
       raf: null,
@@ -690,6 +547,13 @@
       selectedMarkerId: null,
       listKey: "",
       view: null,
+      liveView: null,
+      selectedVehicleId: null,
+      hoverVehicleId: null,
+      selectedActionKey: null,
+      hoverActionKey: null,
+      vehiclesKey: "",
+      actionsKey: "",
     },
   };
 
@@ -876,760 +740,16 @@
     set("lat-max", fmtMs(latency.max_ms));
   }
 
-
-  // ------------------------------------------------------- live replay tracks
-  const LR_COLORS = { self: "#e0e3e7", ally: "#b8bec5", enemy: "#858d96" };
-
-
-  function sampleLiveMotion(motion, now) {
-    if (!motion) return null;
-    if (!motion.durationMs) return { x: motion.to.x, z: motion.to.z };
-    const raw = Math.max(0, Math.min(1, (now - motion.startedAt) / motion.durationMs));
-    // Smoothstep: zero velocity at both ends, with no jump when a new sample arrives.
-    const eased = raw * raw * (3 - 2 * raw);
-    return {
-      x: motion.from.x + (motion.to.x - motion.from.x) * eased,
-      z: motion.from.z + (motion.to.z - motion.from.z) * eased,
-    };
-  }
-
-  function updateLiveTrailMotion(previousPayload, nextPayload, now) {
-    const live = app.liveReplay;
-    const previousTracks = previousPayload && previousPayload.tracks || {};
-    const nextTracks = nextPayload && nextPayload.tracks || {};
-    const animations = Object.create(null);
-    for (const [id, track] of Object.entries(nextTracks)) {
-      const segments = Array.isArray(track.segments) ? track.segments : [];
-      const oldSegments = previousTracks[id] && Array.isArray(previousTracks[id].segments)
-        ? previousTracks[id].segments : [];
-      for (let index = 0; index < segments.length; index += 1) {
-        const segment = segments[index];
-        if (!Array.isArray(segment) || !segment.length) continue;
-        const oldSegment = oldSegments[index];
-        const oldLast = oldSegment && oldSegment.length ? oldSegment[oldSegment.length - 1] : null;
-        const cutoffTime = oldLast ? Number(oldLast[0]) : null;
-        const newPoints = cutoffTime === null
-          ? segment
-          : segment.filter(point => Number(point[0]) > cutoffTime);
-        if (!newPoints.length) continue;
-        const points = oldLast ? [oldLast, ...newPoints] : newPoints;
-        const firstTime = Number(points[0][0]);
-        const lastTime = Number(points[points.length - 1][0]);
-        const gameDelta = Number.isFinite(firstTime) && Number.isFinite(lastTime)
-          ? Math.max(0, lastTime - firstTime) : 0;
-        animations[id + ":" + index] = {
-          entityId: String(id), relation: track.relation, points, cutoffTime,
-          startedAt: now,
-          durationMs: Math.max(140, Math.min(680, (gameDelta || 0.3) * 1000)),
-        };
-      }
-    }
-    live.trailAnimations = animations;
-  }
-
-  function updateLiveVehicleMarkers(previousVehicles, nextVehicles) {
-    const live = app.liveReplay;
-    const now = performance.now();
-    const previous = new Map((previousVehicles || []).map(v => [String(v.entity_id), v]));
-    const vehicles = Array.isArray(nextVehicles) ? nextVehicles : [];
-    const seen = new Set();
-    for (const vehicle of vehicles) {
-      const id = String(vehicle.entity_id);
-      if (!vehicle.exposed || !vehicle.position || !Number.isFinite(vehicle.position.x) || !Number.isFinite(vehicle.position.z)) {
-        delete live.motion[id];
-        continue;
-      }
-      seen.add(id);
-      const target = { x: Number(vehicle.position.x), z: Number(vehicle.position.z) };
-      const oldVehicle = previous.get(id);
-      if (oldVehicle && oldVehicle.position &&
-          Number(oldVehicle.position.packet_index) === Number(vehicle.position.packet_index)) {
-        // Another tank may have updated; do not restart this tank's animation
-        // when its own observed position frame has not changed.
-        continue;
-      }
-      const oldMotion = live.motion[id];
-      const sampled = oldMotion ? sampleLiveMotion(oldMotion, now) : null;
-      const oldPosition = oldVehicle && oldVehicle.exposed && oldVehicle.position
-        ? { x: Number(oldVehicle.position.x), z: Number(oldVehicle.position.z) }
-        : null;
-      const from = sampled || oldPosition || target;
-      const distance = Math.hypot(target.x - from.x, target.z - from.z);
-      const oldTime = oldVehicle && oldVehicle.position ? Number(oldVehicle.position.time) : NaN;
-      const newTime = Number(vehicle.position.time);
-      const gameDelta = Number.isFinite(oldTime) && Number.isFinite(newTime) ? newTime - oldTime : 0.45;
-      const durationMs = distance < 0.01 ? 0 : Math.max(80, Math.min(680, (gameDelta > 0 ? gameDelta : 0.45) * 1000));
-      live.motion[id] = { from, to: target, startedAt: now, durationMs };
-    }
-    for (const id of Object.keys(live.motion)) {
-      if (!seen.has(id)) delete live.motion[id];
-    }
-    if (!live.animationFrame) live.animationFrame = requestAnimationFrame(animateLiveVehicleOverlay);
-  }
-
-  function updateLiveVehicleMotion(previousPayload, nextPayload) {
-    const live = app.liveReplay;
-    updateLiveTrailMotion(previousPayload, nextPayload, performance.now());
-    const packetCount = Number(nextPayload && nextPayload.source && nextPayload.source.packet_count) || 0;
-    if (!Array.isArray(live.fastPositions) || packetCount >= live.fastPositionsPacket) {
-      const previous = live.fastPositions || (previousPayload && previousPayload.vehicles) || [];
-      const next = Array.isArray(nextPayload.vehicles) ? nextPayload.vehicles : [];
-      updateLiveVehicleMarkers(previous, next);
-      live.fastPositions = next;
-      live.fastPositionsPacket = packetCount;
-    }
-  }
-
-  function liveMarkerCanvasMetrics() {
-    const canvas = byId("lr-marker-canvas");
-    if (!canvas) return null;
-    const rect = canvas.getBoundingClientRect();
-    if (!rect.width || !rect.height) return null;
-    const ratio = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
-    const width = Math.round(rect.width * ratio);
-    const height = Math.round(rect.height * ratio);
-    if (canvas.width !== width || canvas.height !== height) {
-      canvas.width = width;
-      canvas.height = height;
-    }
-    const ctx = canvas.getContext("2d");
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    return { ctx, width: rect.width, height: rect.height };
-  }
-
-  function drawLiveVehicleOverlay() {
-    const metrics = liveMarkerCanvasMetrics();
-    if (!metrics) return;
-    const { ctx, width, height } = metrics;
-    ctx.clearRect(0, 0, width, height);
-    const live = app.liveReplay;
-    const payload = live.payload;
-    const view = live.view;
-    if (!payload || !view || document.hidden) return;
-    const selected = live.selectedEntity;
-    const now = performance.now();
-
-    // Reveal the new tail of each already visibility-gated segment independently.
-    // Segments are never joined across a visibility gap.
-    for (const animation of Object.values(live.trailAnimations || {})) {
-      if (selected !== "all" && String(animation.entityId) !== String(selected)) continue;
-      const points = animation.points || [];
-      if (!points.length) continue;
-      const raw = animation.durationMs
-        ? Math.max(0, Math.min(1, (now - animation.startedAt) / animation.durationMs)) : 1;
-      const progress = raw * raw * (3 - 2 * raw);
-      const firstTime = Number(points[0][0]);
-      const lastTime = Number(points[points.length - 1][0]);
-      const visibleUntil = firstTime + (lastTime - firstTime) * progress;
-      const visiblePoints = [];
-      let previousPoint = null;
-      for (const point of points) {
-        const pointTime = Number(point[0]);
-        if (pointTime <= visibleUntil) {
-          visiblePoints.push(point);
-          previousPoint = point;
-          continue;
-        }
-        if (previousPoint && pointTime > Number(previousPoint[0]) && visibleUntil > Number(previousPoint[0])) {
-          const fraction = Math.max(0, Math.min(1, (visibleUntil - Number(previousPoint[0])) / (pointTime - Number(previousPoint[0]))));
-          visiblePoints.push([
-            visibleUntil,
-            Number(previousPoint[1]) + (Number(point[1]) - Number(previousPoint[1])) * fraction,
-            Number(previousPoint[2]) + (Number(point[2]) - Number(previousPoint[2])) * fraction,
-            Number(previousPoint[3]) + (Number(point[3]) - Number(previousPoint[3])) * fraction,
-          ]);
-        }
-        break;
-      }
-      if (!visiblePoints.length) visiblePoints.push(points[0]);
-      const color = LR_COLORS[animation.relation] || "#aeb4bb";
-      if (visiblePoints.length === 1) {
-        const p = view.mapPoint(Number(visiblePoints[0][1]), Number(visiblePoints[0][3]));
-        ctx.beginPath(); ctx.arc(p.x, p.y, 2.4, 0, Math.PI * 2);
-        ctx.fillStyle = color; ctx.fill();
-      } else {
-        ctx.beginPath();
-        visiblePoints.forEach((point, index) => {
-          const p = view.mapPoint(Number(point[1]), Number(point[3]));
-          if (index === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
-        });
-        ctx.strokeStyle = color;
-        ctx.lineWidth = selected === "all" ? 2.2 : 3.2;
-        ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.stroke();
-      }
-    }
-
-    // Current markers are smoothed separately and are removed immediately when visibility is lost.
-    const vehicles = Array.isArray(live.fastPositions)
-      ? live.fastPositions
-      : (Array.isArray(payload.vehicles) ? payload.vehicles : []);
-    for (const vehicle of vehicles) {
-      if (selected !== "all" && String(vehicle.entity_id) !== String(selected)) continue;
-      if (!vehicle.exposed || !vehicle.position) continue;
-      const position = sampleLiveMotion(live.motion[String(vehicle.entity_id)], now)
-        || { x: Number(vehicle.position.x), z: Number(vehicle.position.z) };
-      const point = view.mapPoint(position.x, position.z);
-      const color = LR_COLORS[vehicle.relation] || "#aeb4bb";
-      ctx.beginPath();
-      ctx.arc(point.x, point.y, vehicle.relation === "self" ? 6.5 : 5.2, 0, Math.PI * 2);
-      ctx.lineWidth = 1.6;
-      ctx.strokeStyle = "rgba(238, 240, 242, .92)";
-      ctx.stroke();
-      ctx.fillStyle = color;
-      ctx.fill();
-    }
-  }
-
-  function animateLiveVehicleOverlay() {
-    const live = app.liveReplay;
-    live.animationFrame = 0;
-    if (!document.hidden) drawLiveVehicleOverlay();
-    const now = performance.now();
-    const markerMoving = Object.values(live.motion).some(
-      motion => motion.durationMs > 0 && now < motion.startedAt + motion.durationMs
-    );
-    const trailMoving = Object.values(live.trailAnimations || {}).some(
-      animation => now < animation.startedAt + animation.durationMs
-    );
-    if (markerMoving || trailMoving) {
-      live.animationFrame = requestAnimationFrame(animateLiveVehicleOverlay);
-    } else if (Object.keys(live.trailAnimations || {}).length) {
-      live.trailAnimations = Object.create(null);
-      drawLiveReplay();
-    }
-  }
-
-  function fmtReplayClock(value) {
-    const seconds = Number(value);
-    if (!Number.isFinite(seconds)) return "—";
-    const total = Math.max(0, Math.floor(seconds));
-    return Math.floor(total / 60) + ":" + padNumber(total % 60);
-  }
-
-  function liveTrackEntries() {
-    const tracks = app.liveReplay.payload && app.liveReplay.payload.tracks;
-    if (!tracks || typeof tracks !== "object") return [];
-    return Object.entries(tracks).filter(([, track]) => track && Number(track.point_count) > 0);
-  }
-
-  function populateLiveTankSelect() {
-    const select = byId("lr-tank-select");
-    if (!select) return;
-    const current = app.liveReplay.selectedEntity;
-    const entries = liveTrackEntries();
-    const optionKey = entries.map(([id, track]) => [id, track.nickname || "", track.relation_label || track.relation || ""].join(":")).join("|");
-    app.liveReplay.selectedEntity = (current === "all" || entries.some(([id]) => String(id) === String(current))) ? current : "all";
-    if (select.dataset.optionsKey === optionKey) {
-      if (select.value !== app.liveReplay.selectedEntity) select.value = app.liveReplay.selectedEntity;
-      return;
-    }
-    select.dataset.optionsKey = optionKey;
-    select.replaceChildren();
-    const all = document.createElement("option");
-    all.value = "all";
-    all.textContent = "Все видимые танки";
-    select.appendChild(all);
-    for (const [id, track] of entries) {
-      const option = document.createElement("option");
-      option.value = String(id);
-      option.textContent = (track.nickname || ("#" + id)) + " · " + (track.relation_label || track.relation || "машина");
-      select.appendChild(option);
-    }
-    app.liveReplay.selectedEntity = (current === "all" || entries.some(([id]) => String(id) === String(current))) ? current : "all";
-    select.value = app.liveReplay.selectedEntity;
-  }
-
-  function liveCanvasMetrics() {
-    const canvas = byId("lr-canvas");
-    if (!canvas) return null;
-    const rect = canvas.getBoundingClientRect();
-    if (!rect.width || !rect.height) return null;
-    const ratio = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
-    const w = Math.round(rect.width * ratio);
-    const h = Math.round(rect.height * ratio);
-    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-    const ctx = canvas.getContext("2d");
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    return { canvas, ctx, width: rect.width, height: rect.height };
-  }
-
-  function drawLiveReplay() {
-    app.liveReplay.view = null;
-    const metrics = liveCanvasMetrics();
-    if (!metrics) return;
-    const { ctx, width, height } = metrics;
-    const payload = app.liveReplay.payload;
-    ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = "#080f1c";
-    ctx.fillRect(0, 0, width, height);
-    const selected = app.liveReplay.selectedEntity;
-    const allEntries = liveTrackEntries();
-    const entries = allEntries.filter(([id]) => selected === "all" || String(id) === String(selected));
-    const points = [];
-    const boundsPoints = [];
-    for (const [id, track] of allEntries) {
-      for (const segment of (track.segments || [])) {
-        for (const point of segment || []) {
-          if (!Array.isArray(point) || !Number.isFinite(point[1]) || !Number.isFinite(point[3])) continue;
-          boundsPoints.push(point);
-          if (selected === "all" || String(id) === String(selected)) points.push(point);
-        }
-      }
-    }
-    const overlay = byId("lr-overlay");
-    if (!payload || !points.length) {
-      if (overlay) overlay.hidden = false;
-      drawLiveVehicleOverlay();
-      return;
-    }
-    if (overlay) overlay.hidden = true;
-
-    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-    for (const point of boundsPoints) {
-      minX = Math.min(minX, point[1]); maxX = Math.max(maxX, point[1]);
-      minZ = Math.min(minZ, point[3]); maxZ = Math.max(maxZ, point[3]);
-    }
-
-    // Automatic extent is stable during the battle. Manual zoom is applied
-    // separately, so tracking updates do not fight the user's zoom choice.
-    const fixedMapSize = (value) => {
-      if (value <= 500) return 500;
-      if (value <= 1000) return 1000;
-      if (value <= 1500) return 1500;
-      return Math.ceil(value / 500) * 500;
-    };
-    const clampLiveZoom = (value) => Math.min(4, Math.max(0.25, Number(value) || 1));
-    const battleKey = String(payload.battle_id || app.liveReplay.battleId || "");
-    let viewBox = app.liveReplay.viewBox;
-    if (!viewBox || viewBox.battleId !== battleKey) {
-      const anchorX = (minX + maxX) / 2;
-      const anchorZ = (minZ + maxZ) / 2;
-      const initialSpan = Math.max(maxX - minX, maxZ - minZ, 1);
-      viewBox = {
-        battleId: battleKey,
-        anchorX,
-        anchorZ,
-        centerX: anchorX,
-        centerZ: anchorZ,
-        size: fixedMapSize(initialSpan),
-        zoom: 1,
-      };
-      app.liveReplay.viewBox = viewBox;
-    } else {
-      if (!Number.isFinite(viewBox.anchorX)) viewBox.anchorX = viewBox.centerX;
-      if (!Number.isFinite(viewBox.anchorZ)) viewBox.anchorZ = viewBox.centerZ;
-      if (!Number.isFinite(viewBox.centerX)) viewBox.centerX = viewBox.anchorX;
-      if (!Number.isFinite(viewBox.centerZ)) viewBox.centerZ = viewBox.anchorZ;
-      viewBox.zoom = clampLiveZoom(viewBox.zoom);
-      const requiredSize = 2 * Math.max(
-        Math.abs(minX - viewBox.anchorX),
-        Math.abs(maxX - viewBox.anchorX),
-        Math.abs(minZ - viewBox.anchorZ),
-        Math.abs(maxZ - viewBox.anchorZ),
-      );
-      if (requiredSize > viewBox.size) {
-        const previousSize = viewBox.size;
-        const nextSize = fixedMapSize(requiredSize);
-        // Preserve the on-screen world span when the automatic extent grows.
-        viewBox.zoom = clampLiveZoom(viewBox.zoom * (nextSize / previousSize));
-        viewBox.size = nextSize;
-      }
-    }
-
-    viewBox.zoom = clampLiveZoom(viewBox.zoom);
-    const renderSize = viewBox.size / viewBox.zoom;
-    const pad = 38;
-    const scale = Math.min((width - 2 * pad) / renderSize, (height - 2 * pad) / renderSize);
-    const centerX = viewBox.centerX;
-    const centerZ = viewBox.centerZ;
-    const mapPoint = (x, z) => ({ x: width / 2 + (x - centerX) * scale, y: height / 2 - (z - centerZ) * scale });
-    app.liveReplay.view = { mapPoint, centerX, centerZ, scale, width, height, pad, renderSize };
-
-    const span = renderSize;
-    const gridStep = span > 700 ? 100 : span > 300 ? 50 : span > 120 ? 25 : span > 60 ? 10 : 5;
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = "rgba(113, 139, 177, .13)";
-    ctx.fillStyle = "rgba(157, 177, 209, .55)";
-    ctx.font = "10px Cascadia Mono, Consolas, monospace";
-    const halfSize = renderSize / 2;
-    const left = centerX - halfSize;
-    const right = centerX + halfSize;
-    const bottom = centerZ - halfSize;
-    const top = centerZ + halfSize;
-    for (let x = Math.ceil(left / gridStep) * gridStep; x <= right; x += gridStep) {
-      const p = mapPoint(x, 0);
-      ctx.beginPath(); ctx.moveTo(p.x, pad); ctx.lineTo(p.x, height - pad); ctx.stroke();
-      if (p.x > 8 && p.x < width - 8) ctx.fillText(String(x), p.x + 3, height - 12);
-    }
-    for (let z = Math.ceil(bottom / gridStep) * gridStep; z <= top; z += gridStep) {
-      const p = mapPoint(0, z);
-      ctx.beginPath(); ctx.moveTo(pad, p.y); ctx.lineTo(width - pad, p.y); ctx.stroke();
-      if (p.y > 10 && p.y < height - 8) ctx.fillText(String(z), 6, p.y - 3);
-    }
-    const origin = mapPoint(0, 0);
-    if (origin.x >= pad && origin.x <= width - pad) {
-      ctx.strokeStyle = "rgba(76, 201, 240, .28)";
-      ctx.beginPath(); ctx.moveTo(origin.x, pad); ctx.lineTo(origin.x, height - pad); ctx.stroke();
-    }
-    if (origin.y >= pad && origin.y <= height - pad) {
-      ctx.strokeStyle = "rgba(76, 201, 240, .28)";
-      ctx.beginPath(); ctx.moveTo(pad, origin.y); ctx.lineTo(width - pad, origin.y); ctx.stroke();
-    }
-    ctx.fillStyle = "#8292b2";
-    ctx.fillText("X →", width - 34, height - 9);
-    ctx.fillText("Z ↑", 7, 13);
-    ctx.textAlign = "right";
-    ctx.fillText("Масштаб: " + Math.round(renderSize), width - 8, 13);
-    ctx.textAlign = "left";
-    const zoomLabel = byId("lr-zoom-level");
-    if (zoomLabel) zoomLabel.textContent = Math.round(renderSize) + " ед.";
-
-    const vehicles = Array.isArray(payload.vehicles) ? payload.vehicles : [];
-    for (const [id, track] of entries) {
-      const color = LR_COLORS[track.relation] || "#a9b5cb";
-      const currentVehicle = vehicles.find(item => String(item.entity_id) === String(id));
-      const visibleNow = Boolean(currentVehicle && currentVehicle.exposed && currentVehicle.position);
-      const isSelected = selected !== "all";
-      const segments = track.segments || [];
-      for (let segmentIndex = 0; segmentIndex < segments.length; segmentIndex += 1) {
-        const segment = segments[segmentIndex];
-        if (!Array.isArray(segment) || !segment.length) continue;
-        const animation = app.liveReplay.trailAnimations[id + ":" + segmentIndex];
-        const stableSegment = animation
-          ? (animation.cutoffTime === null ? [] : segment.filter(point => Number(point[0]) <= animation.cutoffTime))
-          : segment;
-        if (!stableSegment.length) continue;
-        ctx.beginPath();
-        stableSegment.forEach((point, index) => {
-          const p = mapPoint(point[1], point[3]);
-          if (index === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
-        });
-        ctx.strokeStyle = color;
-        ctx.globalAlpha = isSelected ? 1 : .78;
-        ctx.lineWidth = isSelected ? 3.2 : 2.1;
-        ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.stroke();
-      }
-      const lastSegment = segments.filter(s => Array.isArray(s) && s.length).slice(-1)[0];
-      const lastSegmentIndex = segments.length - 1;
-      const lastAnimation = app.liveReplay.trailAnimations[id + ":" + lastSegmentIndex];
-      const stableLastSegment = lastSegment && lastAnimation
-        ? (lastAnimation.cutoffTime === null ? [] : lastSegment.filter(point => Number(point[0]) <= lastAnimation.cutoffTime))
-        : lastSegment;
-      if (stableLastSegment && stableLastSegment.length) {
-        const last = stableLastSegment[stableLastSegment.length - 1];
-        const p = mapPoint(last[1], last[3]);
-        ctx.globalAlpha = 1;
-        ctx.beginPath(); ctx.arc(p.x, p.y, isSelected ? 5 : 3.5, 0, Math.PI * 2);
-        ctx.fillStyle = color; ctx.fill();
-        ctx.font = "11px Segoe UI, sans-serif";
-        ctx.fillStyle = "#e8eefb";
-        const lastLabel = (track.nickname || ("#" + id)) + (track.relation === "enemy" && !visibleNow ? " · последняя видимость" : "");
-        ctx.fillText(lastLabel, p.x + 7, p.y - 7);
-      }
-    }
-
-    // Moving vehicle markers are painted on a lightweight overlay canvas.
-    // The historical trajectory below remains the exact observed point stream.
-    ctx.globalAlpha = 1;
-    drawLiveVehicleOverlay();
-  }
-
-  function setLiveMapZoom(nextZoom, clientX = null, clientY = null) {
-    const viewBox = app.liveReplay.viewBox;
-    const view = app.liveReplay.view;
-    const canvas = byId("lr-canvas");
-    if (!viewBox || !view || !canvas || !Number.isFinite(view.scale) || view.scale <= 0) return;
-
-    const zoom = Math.min(4, Math.max(0.25, Number(nextZoom) || 1));
-    if (Math.abs(zoom - viewBox.zoom) < 0.0001) return;
-
-    // When the wheel is used, keep the world point under the pointer fixed.
-    if (Number.isFinite(clientX) && Number.isFinite(clientY)) {
-      const rect = canvas.getBoundingClientRect();
-      const localX = Math.max(0, Math.min(view.width, clientX - rect.left));
-      const localY = Math.max(0, Math.min(view.height, clientY - rect.top));
-      const worldX = view.centerX + (localX - view.width / 2) / view.scale;
-      const worldZ = view.centerZ - (localY - view.height / 2) / view.scale;
-      const nextRenderSize = viewBox.size / zoom;
-      const nextScale = Math.min(
-        (view.width - 2 * view.pad) / nextRenderSize,
-        (view.height - 2 * view.pad) / nextRenderSize,
-      );
-      viewBox.centerX = worldX - (localX - view.width / 2) / nextScale;
-      viewBox.centerZ = worldZ + (localY - view.height / 2) / nextScale;
-    }
-
-    viewBox.zoom = zoom;
-    drawLiveReplay();
-  }
-
-  function resetLiveMapZoom() {
-    const viewBox = app.liveReplay.viewBox;
-    if (!viewBox) return;
-    viewBox.zoom = 1;
-    viewBox.centerX = viewBox.anchorX;
-    viewBox.centerZ = viewBox.anchorZ;
-    drawLiveReplay();
-  }
-
-  function liveActionDescription(action) {
-    const actor = action.actor || "Неизвестный игрок";
-    const target = action.target ? " → " + action.target : "";
-    const details = action.details || {};
-    switch (action.type) {
-      case "shot": return actor + " — выстрел";
-      case "hit": return actor + target + " — попадание";
-      case "damage": return actor + target + " — урон " + (details.damage ?? "?") + " HP";
-      case "kill": return actor + target + " — уничтожение";
-      case "battle_end": return "Бой завершён · " + (details.winner_label || "победитель неизвестен");
-      default: return actor + target + " · " + (action.type || "событие");
-    }
-  }
-
-  function renderLiveActions() {
-    const payload = app.liveReplay.payload;
-    const list = byId("lr-actions");
-    if (!list) return;
-    const actions = payload && Array.isArray(payload.actions) ? payload.actions : [];
-    const last = actions.length ? actions[actions.length - 1] : null;
-    const total = payload && payload.action_summary ? payload.action_summary.total : actions.length;
-    const key = [payload && payload.battle_id || "", total, actions.length, last ? last.time : "", last ? last.packet_index : "", last ? last.type : ""].join("|");
-    if (app.liveReplay.actionsKey === key) return;
-    app.liveReplay.actionsKey = key;
-    list.replaceChildren();
-    const recent = actions.slice(-300).reverse();
-    if (!recent.length) {
-      list.appendChild(node("div", "empty", "Боевые события пока не обнаружены."));
-    } else {
-      for (const action of recent) {
-        const row = node("div", "lr-action");
-        row.appendChild(node("span", "lr-action-time", fmtReplayClock(action.time)));
-        const text = node("div", "lr-action-text");
-        const kind = node("span", "lr-action-type " + (action.type || ""), String(action.type || "event").toUpperCase());
-        text.append(kind, document.createTextNode(" · " + liveActionDescription(action)));
-        row.appendChild(text);
-        list.appendChild(row);
-      }
-    }
-    byId("lr-action-count").textContent = total === undefined ? "" : "· " + total + " всего";
-  }
-
-  function renderLiveReplay(drawMap = true) {
-    const state = app.liveReplay.status || { status: "idle" };
-    const payload = app.liveReplay.payload;
-    const status = state.status || "idle";
-    const labels = {
-      idle: "Ожидание", waiting_for_recording: "Ожидание записи", waiting_for_header: "Заголовок",
-      waiting_for_packets: "Ожидание пакетов", waiting_for_player_identity: "Ожидание игрока",
-      live: "LIVE", ready: "Сохранено", unavailable: "Недоступно", error: "Ошибка",
-    };
-    byId("lr-status-badge").textContent = labels[status] || status;
-    byId("lr-status-badge").className = "phase-badge" + (status === "live" || status === "ready" ? " lr-live-badge" : "");
-    byId("lr-provenance").textContent = "provenance: " + (state.provenance || (payload && payload.provenance) || "unavailable");
-    const overlay = byId("lr-overlay");
-    const hasTracks = Boolean(payload && Object.values(payload.tracks || {}).some(track => Number(track.point_count) > 0));
-    if (hasTracks) {
-      overlay.hidden = true;
-      byId("lr-status-text").textContent = status === "ready"
-        ? "Бой завершён. Итоговые live-треки и история сохранены в каталоге боя."
-        : "Координаты обновляются по мере поступления полных пакетов активного реплея.";
-      byId("lr-footnote").textContent = "Источник: активный data.replay (live_replay_recording). Линии трека строятся по фактическим кадрам без изменения данных. Текущий маркер плавно анимируется между двумя полученными кадрами только для отображения. Противники — только в подтверждённых интервалах видимости; разрывы не соединяются.";
-      const allTracks = Object.values(payload.tracks || {});
-      const tracked = allTracks.filter(t => Number(t.point_count) > 0).length;
-      byId("lr-vehicles").textContent = String(tracked) + " / " + allTracks.length;
-      byId("lr-points").textContent = String(payload.total_track_points ?? "—");
-      byId("lr-packets").textContent = String((payload.stats || {}).packet_count ?? state.packet_count ?? "—");
-      byId("lr-action-total").textContent = String((payload.action_summary || {}).total ?? (payload.actions || []).length);
-      populateLiveTankSelect();
-    } else {
-      overlay.hidden = false;
-      const title = status === "error" ? "Ошибка чтения реплея" : status === "unavailable" ? "Live-трек недоступен" : "Ожидание координат";
-      byId("lr-overlay-title").textContent = title;
-      byId("lr-overlay-text").textContent = state.reason || "Когда клиент начнёт запись data.replay, здесь появятся траектории доступных машин.";
-      byId("lr-status-text").textContent = state.reason || "Ожидание данных активного реплея.";
-      byId("lr-footnote").textContent = "Координаты не извлекаются из диагностического лога. Требуется активная запись recording_*.tbreplay/data.replay.";
-      byId("lr-vehicles").textContent = "—";
-      byId("lr-points").textContent = "—";
-      byId("lr-packets").textContent = String(state.packet_count ?? "—");
-      byId("lr-action-total").textContent = "—";
-      populateLiveTankSelect();
-    }
-    renderLiveActions();
-    if (drawMap) drawLiveReplay();
-    else drawLiveVehicleOverlay();
-  }
-
-  function liveReplayStatusKey(status) {
-    if (!status || typeof status !== "object") return "none";
-    return [status.battle_id || "", status.status || "", status.updated_at || "", status.reason || "", status.point_count || 0].join("|");
-  }
-
-  function applyLiveReplayPayload(payload) {
-    if (!payload || typeof payload !== "object" || !payload.battle_id || !payload.tracks) return false;
-    const current = app.liveReplay;
-    const changed = !current.payload || current.payload.battle_id !== payload.battle_id || current.payload.generated_at !== payload.generated_at;
-    if (current.battleId !== payload.battle_id) {
-      current.selectedEntity = "all";
-      current.actionsKey = "";
-    }
-    updateLiveVehicleMotion(current.payload, payload);
-    current.battleId = payload.battle_id;
-    current.payload = payload;
-    current.fetchedUpdatedAt = (current.status && current.status.updated_at) || payload.generated_at;
-    if (changed) current.actionsKey = "";
-    return changed;
-  }
-
-  async function ensureLiveReplayPayload(force = false) {
-    const live = app.liveReplay;
-    const state = live.status;
-    if (!state || !state.battle_id || !["live", "ready"].includes(state.status)) return;
-    const version = state.updated_at || "";
-    if (!force && live.payload && live.payload.battle_id === state.battle_id && live.fetchedUpdatedAt === version) return;
-    if (live.fetching) return;
-    live.fetching = true;
-    const requestedBattle = state.battle_id;
-    try {
-      const response = await fetch("/api/live-replay?battle_id=" + encodeURIComponent(requestedBattle), { cache: "no-store" });
-      if (!response.ok) return;
-      const payload = await response.json();
-      if (payload && payload.battle_id === requestedBattle && payload.tracks) {
-        applyLiveReplayPayload(payload);
-        live.fetchedUpdatedAt = version || payload.generated_at;
-        renderLiveReplay();
-      }
-    } catch (error) {
-      /* the next state tick or SSE notification retries */
-    } finally {
-      live.fetching = false;
-    }
-  }
-
-  function handleLiveReplayStatus(status, force = false) {
-    if (!status || typeof status !== "object") return;
-    const live = app.liveReplay;
-    const key = liveReplayStatusKey(status);
-    const newBattle = live.battleId !== (status.battle_id || null);
-    if (newBattle) {
-      live.payload = null;
-      live.fastPositions = null;
-      live.fastPositionsPacket = -1;
-      live.motion = Object.create(null);
-      live.trailAnimations = Object.create(null);
-      live.selectedEntity = "all";
-      live.actionsKey = "";
-      live.fetchedUpdatedAt = null;
-    }
-    live.battleId = status.battle_id || null;
-    live.status = status;
-    const changed = key !== live.statusKey;
-    live.statusKey = key;
-    if (newBattle || changed || force) renderLiveReplay(newBattle);
-    ensureLiveReplayPayload(newBattle || changed || force);
-  }
-
-  function applyLiveReplayEvent(message) {
-    if (!message || typeof message !== "object") return;
-    const status = message.status || message;
-    handleLiveReplayStatus(status, true);
-  }
-
-  function applyLivePositionsEvent(message) {
-    if (!message || typeof message !== "object" || !Array.isArray(message.positions)) return;
-    const live = app.liveReplay;
-    const battleId = String(message.battle_id || "");
-    if (!battleId || battleId !== String(live.battleId || "")) return;
-    const packetCount = Number(message.packet_count) || 0;
-    if (packetCount < live.fastPositionsPacket) return;
-    const previous = live.fastPositions || (live.payload && live.payload.vehicles) || [];
-    updateLiveVehicleMarkers(previous, message.positions);
-    live.fastPositions = message.positions;
-    live.fastPositionsPacket = packetCount;
-    drawLiveVehicleOverlay();
-  }
-
-  function initLiveReplayControls() {
-    const select = byId("lr-tank-select");
-    if (select) select.addEventListener("change", () => {
-      app.liveReplay.selectedEntity = select.value || "all";
-      drawLiveReplay();
-    });
-    window.addEventListener("resize", drawLiveReplay);
-    const zoomIn = byId("lr-zoom-in");
-    const zoomOut = byId("lr-zoom-out");
-    const zoomReset = byId("lr-zoom-reset");
-    if (zoomIn) zoomIn.addEventListener("click", () => setLiveMapZoom((app.liveReplay.viewBox?.zoom || 1) * 1.25));
-    if (zoomOut) zoomOut.addEventListener("click", () => setLiveMapZoom((app.liveReplay.viewBox?.zoom || 1) / 1.25));
-    if (zoomReset) zoomReset.addEventListener("click", resetLiveMapZoom);
-
-    const wrap = byId("lr-map-wrap");
-    if (wrap) {
-      wrap.addEventListener("wheel", (event) => {
-        if (!app.liveReplay.view || !app.liveReplay.viewBox || !event.deltaY) return;
-        event.preventDefault();
-        const factor = Math.min(1.3, Math.max(0.7, Math.pow(1.0015, -event.deltaY)));
-        setLiveMapZoom((app.liveReplay.viewBox.zoom || 1) * factor, event.clientX, event.clientY);
-      }, { passive: false });
-
-      // Drag the map with the left mouse button without changing its zoom.
-      let panPointer = null;
-      const finishPan = (event) => {
-        if (!panPointer) return;
-        if (event && event.pointerId !== panPointer.pointerId) return;
-        const pointerId = panPointer.pointerId;
-        panPointer = null;
-        wrap.classList.remove("is-panning");
-        if (typeof wrap.hasPointerCapture === "function" && wrap.hasPointerCapture(pointerId)) {
-          wrap.releasePointerCapture(pointerId);
-        }
-      };
-
-      wrap.addEventListener("pointerdown", (event) => {
-        if (event.button !== 0 || !app.liveReplay.view || !app.liveReplay.viewBox) return;
-        const target = event.target;
-        if (target && typeof target.closest === "function" &&
-            target.closest(".lr-map-controls, button, select, input, a")) return;
-        panPointer = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
-        wrap.classList.add("is-panning");
-        if (typeof wrap.setPointerCapture === "function") {
-          wrap.setPointerCapture(event.pointerId);
-        }
-        event.preventDefault();
-      });
-
-      wrap.addEventListener("pointermove", (event) => {
-        if (!panPointer || panPointer.pointerId !== event.pointerId) return;
-        const dx = event.clientX - panPointer.x;
-        const dy = event.clientY - panPointer.y;
-        panPointer.x = event.clientX;
-        panPointer.y = event.clientY;
-        if (!dx && !dy) return;
-
-        const view = app.liveReplay.view;
-        const viewBox = app.liveReplay.viewBox;
-        if (!view || !viewBox || !Number.isFinite(view.scale) || view.scale <= 0) return;
-
-        // A rightward drag moves the map right; zoom remains unchanged.
-        viewBox.centerX -= dx / view.scale;
-        viewBox.centerZ += dy / view.scale;
-        drawLiveReplay();
-        event.preventDefault();
-      });
-
-      wrap.addEventListener("pointerup", finishPan);
-      wrap.addEventListener("pointercancel", finishPan);
-      wrap.addEventListener("lostpointercapture", finishPan);
-    }
-    if (wrap && typeof ResizeObserver !== "undefined") {
-      const observer = new ResizeObserver(drawLiveReplay);
-      observer.observe(wrap);
-    }
-  }
-
   // ----------------------------------------------------------- movement panel
   const MV_COLORS = { battle: "#3ddc97", self: "#ffb703", log: "#b28dff", other: "#8b99b8" };
+  const MV_RELATION_COLORS = { self: "#ffb703", ally: "#3ddc97", enemy: "#ff6b81", roster_unknown: "#8b99b8" };
+  const MV_LIVE_STATUSES = new Set(["waiting", "live", "stale", "unavailable_live"]);
+  const MV_POST_STATUSES = new Set(["pending", "queued", "decoding", "ready", "unavailable"]);
   const MV_STATUS_LABELS = {
     idle: "idle",
+    waiting: "ожидание live-записи",
+    live: "live: видимые данные",
+    stale: "live: файл недоступен",
     unavailable_live: "live: координаты недоступны",
     pending: "ожидание артефактов",
     queued: "в очереди",
@@ -1639,9 +759,164 @@
     error: "ошибка",
   };
 
+  function movementStatusKind(status) {
+    if (!status || typeof status !== "object") return "other";
+    const source = status.source || "";
+    if (source === "live_replay" || source === "live_replay_disabled") return "live";
+    if (source === "post_battle_decode") return "post";
+    const name = status.status;
+    if (name === "idle") return "idle";
+    if (MV_LIVE_STATUSES.has(name)) return "live";
+    if (MV_POST_STATUSES.has(name) || name === "error") return "post";
+    return "other";
+  }
+
+  function payloadKind(payload) {
+    if (!payload || typeof payload !== "object") return "none";
+    if (payload.kind === "live_replay") return "live";
+    if (payload.status === "ready" && payload.track) return "post";
+    return "other";
+  }
+
+  function isLivePayload(payload) { return payloadKind(payload) === "live"; }
+  function isPostPayload(payload) { return payloadKind(payload) === "post"; }
+  function isFiniteNumber(value) { return typeof value === "number" && Number.isFinite(value); }
+  function relationColor(relation) { return MV_RELATION_COLORS[relation] || MV_RELATION_COLORS.roster_unknown; }
+  function relationClass(relation) {
+    return relation === "self" || relation === "ally" || relation === "enemy" ? relation : "unknown";
+  }
+
   function fmtNumber(value, digits = 1) {
     if (typeof value !== "number" || !Number.isFinite(value)) return "—";
     return value.toFixed(digits);
+  }
+
+  function liveTracks(payload) {
+    if (!isLivePayload(payload) || !payload.tracks || typeof payload.tracks !== "object") return [];
+    return Object.values(payload.tracks).filter(
+      (track) => track && Array.isArray(track.segments) && track.segments.some((segment) => Array.isArray(segment) && segment.length) && Number(track.point_count) > 0
+    );
+  }
+
+  function livePathLength(payload) {
+    let total = 0;
+    for (const track of liveTracks(payload)) {
+      for (const segment of track.segments) {
+        if (!Array.isArray(segment)) continue;
+        for (let index = 1; index < segment.length; index++) {
+          const dx = segment[index][1] - segment[index - 1][1];
+          const dz = segment[index][3] - segment[index - 1][3];
+          if (Number.isFinite(dx) && Number.isFinite(dz)) total += Math.hypot(dx, dz);
+        }
+      }
+    }
+    return total;
+  }
+
+  function liveActionKey(action) {
+    if (!action || typeof action !== "object") return "";
+    const p = action.details || {};
+    return [
+      action.type ?? "",
+      action.time ?? "",
+      action.packet_index ?? "",
+      action.actor_id ?? "",
+      action.target_id ?? "",
+      p.projectile_id ?? "",
+      p.damage ?? "",
+    ].join("|");
+  }
+
+  function liveActionEntries(payload) {
+    const actions = Array.isArray(payload.actions) ? payload.actions : [];
+    const seen = new Map();
+    return actions.map((action, index) => {
+      const base = liveActionKey(action) || ("action-" + index);
+      const count = seen.get(base) || 0;
+      seen.set(base, count + 1);
+      return { action, key: count ? base + "#" + count : base };
+    });
+  }
+
+  function liveActionLabel(action) {
+    const p = action.details || {};
+    const actor = action.actor || "?";
+    const target = action.target || "?";
+    switch (action.type) {
+      case "shot":
+        return "выстрел · " + actor + (p.projectile_id !== undefined && p.projectile_id !== null ? " · снаряд " + p.projectile_id : "") + (isFiniteNumber(p.speed) ? " · " + fmtNumber(p.speed, 1) + " м/с" : "");
+      case "hit":
+        return "попадание · " + actor + " → " + target + (p.potential_damage !== undefined ? " · урон " + p.potential_damage : "") + (p.applied !== undefined ? " · применено " + p.applied : "") + (p.shooter_unknown ? " · стрелок unknown" : "");
+      case "damage":
+        return "урон " + (p.damage ?? "?") + " · " + actor + " → " + target + " · HP " + (p.hp_before ?? "?") + "→" + (p.hp_after ?? "?") + (p.kind ? " · " + p.kind : "") + (p.synthetic ? " · synthetic" : "") + (p.estimated ? " · estimated" : "") + (p.attacker_unknown ? " · атакующий unknown" : "");
+      case "kill":
+        return "уничтожение · " + actor + " → " + target + (p.assistant ? " · помощь " + p.assistant : "");
+      case "battle_end":
+        return "конец боя · победитель: " + (p.winner_label || p.winner || "unknown") + (p.reason_name ? " · " + p.reason_name : "");
+      default:
+        return String(action.type || "?") + " · " + actor + (action.target ? " → " + target : "");
+    }
+  }
+
+  function liveActionInfoText(action) {
+    const lines = [];
+    const p = action.details || {};
+    let when = "t = " + fmtNumber(action.time, 2) + " с";
+    if (action.occurred_at) when += " · " + fmtLocalTime(action.occurred_at) + " (" + zoneLabel() + ")";
+    lines.push("[" + when + "]");
+    lines.push(liveActionLabel(action));
+    const actorText = (action.actor || "—") + (action.actor_id !== null && action.actor_id !== undefined ? " (entity " + action.actor_id + ")" : "");
+    let targetText = "";
+    if (action.target || (action.target_id !== null && action.target_id !== undefined)) {
+      targetText = " · цель: " + (action.target || "—") + (action.target_id !== null && action.target_id !== undefined ? " (entity " + action.target_id + ")" : "");
+    }
+    lines.push("Актор: " + actorText + targetText);
+    lines.push("Provenance: " + (action.provenance || "observed") + " · пакет #" + (action.packet_index ?? "?"));
+    lines.push("Детали: " + JSON.stringify(p));
+    lines.push("Отдельная позиция события не публикуется; смотрите видимый трек и маркер машины. Скрытые акторы заменены на unknown/скрыты гейтингом.");
+    return lines.join("\n");
+  }
+
+  function liveVehicleInfoText(vehicle, payload) {
+    const lines = [];
+    const entity = vehicle.entity_id !== undefined && vehicle.entity_id !== null ? " · entity " + vehicle.entity_id : "";
+    lines.push((vehicle.nickname || "?") + " · " + (vehicle.relation_label || vehicle.relation || "?") + (vehicle.is_recorder ? " · вы (recorder)" : "") + entity);
+    const team = vehicle.team_label || (vehicle.team !== null && vehicle.team !== undefined ? "команда " + vehicle.team : "команда unknown");
+    lines.push("Команда: " + team + " · visibility: " + (vehicle.visibility || "unknown") + " · опубликовано кадров: " + (vehicle.frames_exposed ?? 0));
+    if (vehicle.exposed && vehicle.position) {
+      const p = vehicle.position;
+      let line = "Текущая видимая позиция: t = " + fmtNumber(p.time, 2) + " с · X " + fmtNumber(p.x, 1) + " · Y " + fmtNumber(p.y, 1) + " · Z " + fmtNumber(p.z, 1) + " м";
+      if (p.occurred_at) line += " · " + fmtLocalTime(p.occurred_at) + " (" + zoneLabel(new Date(p.occurred_at)) + ")";
+      lines.push(line);
+    } else if (vehicle.relation === "enemy" || vehicle.relation === "roster_unknown") {
+      lines.push("Текущая позиция не опубликована: машина вне подтверждённой видимости Visibility=True.");
+    } else {
+      lines.push("Текущая видимая позиция пока не наблюдалась.");
+    }
+    if (vehicle.turret_yaw) {
+      lines.push("Башня: " + fmtNumber(vehicle.turret_yaw.yaw_deg, 1) + "° · t = " + fmtNumber(vehicle.turret_yaw.time, 2) + " с · provenance: " + (vehicle.turret_yaw.provenance || "observed"));
+    }
+    if (vehicle.hp) {
+      const hp = vehicle.hp;
+      let hpLine = "HP: " + (hp.current_hp ?? "?") + " / " + (hp.initial_hp ?? "?") + (hp.destroyed ? " · уничтожена" : "") + " · provenance: " + (hp.provenance || "derived");
+      if (hp.destroyed && hp.killer) hpLine += " · killer: " + hp.killer;
+      lines.push(hpLine);
+    }
+    const stats = [];
+    if (isFiniteNumber(vehicle.distance_m)) stats.push("дистанция " + fmtNumber(vehicle.distance_m, 1) + " м");
+    if (vehicle.shots !== null && vehicle.shots !== undefined) stats.push("выстрелов " + vehicle.shots);
+    if (vehicle.hits !== null && vehicle.hits !== undefined) stats.push("попаданий " + vehicle.hits);
+    if (vehicle.damage_dealt !== null && vehicle.damage_dealt !== undefined) stats.push("урон " + vehicle.damage_dealt);
+    if (vehicle.damage_received !== null && vehicle.damage_received !== undefined) stats.push("получено " + vehicle.damage_received);
+    if (vehicle.kills !== null && vehicle.kills !== undefined) stats.push("убийств " + vehicle.kills);
+    if (vehicle.deaths !== null && vehicle.deaths !== undefined) stats.push("смертей " + vehicle.deaths);
+    if (stats.length) lines.push(stats.join(" · "));
+    const track = payload.tracks ? payload.tracks[String(vehicle.entity_id)] : null;
+    if (track && track.note) {
+      lines.push("Трек: " + track.note + (track.gaps_split ? " Сегментов из-за разрывов видимости: " + (track.segments || []).length + "." : ""));
+    }
+    lines.push("Provenance: " + (payload.provenance || "live_replay_recording") + " · без интерполяции");
+    return lines.join("\n");
   }
 
   function markerKey(marker, index) {
@@ -1650,7 +925,7 @@
 
   function visibleMarkers() {
     const payload = app.movement.payload;
-    if (!payload) return [];
+    if (!isPostPayload(payload)) return [];
     const markers = Array.isArray(payload.event_markers) ? payload.event_markers : [];
     const filters = app.movement.filters;
     const items = [];
@@ -1766,12 +1041,44 @@
     return lines.join("\n");
   }
 
+  function updateLiveSelected(payload) {
+    const element = byId("mv-selected");
+    if (!element) return;
+    const mv = app.movement;
+    const vehicles = Array.isArray(payload.vehicles) ? payload.vehicles : [];
+    const findVehicle = (id) => vehicles.find((vehicle) => vehicle && vehicle.entity_id === id) || null;
+    const entries = liveActionEntries(payload);
+    if (mv.hoverActionKey && !entries.some((entry) => entry.key === mv.hoverActionKey)) mv.hoverActionKey = null;
+    if (mv.selectedActionKey && !entries.some((entry) => entry.key === mv.selectedActionKey)) mv.selectedActionKey = null;
+    if (mv.hoverVehicleId !== null && mv.hoverVehicleId !== undefined) {
+      const vehicle = findVehicle(mv.hoverVehicleId);
+      if (vehicle) { element.textContent = liveVehicleInfoText(vehicle, payload); return; }
+      mv.hoverVehicleId = null;
+    }
+    if (mv.hoverActionKey) {
+      const entry = entries.find((item) => item.key === mv.hoverActionKey);
+      if (entry) { element.textContent = liveActionInfoText(entry.action); return; }
+    }
+    if (mv.selectedVehicleId !== null && mv.selectedVehicleId !== undefined) {
+      const vehicle = findVehicle(mv.selectedVehicleId);
+      if (vehicle) { element.textContent = liveVehicleInfoText(vehicle, payload); return; }
+      mv.selectedVehicleId = null;
+    }
+    if (mv.selectedActionKey) {
+      const entry = entries.find((item) => item.key === mv.selectedActionKey);
+      if (entry) { element.textContent = liveActionInfoText(entry.action); return; }
+      mv.selectedActionKey = null;
+    }
+    element.textContent = "Live-режим: наведите курсор на машину в списке или на её маркер в квадрате, либо выберите видимое действие — здесь появятся только опубликованные (прошедшие гейтинг видимости) данные.";
+  }
+
   function updateMovementSelected() {
     const element = byId("mv-selected");
     if (!element) return;
     const payload = app.movement.payload;
-    if (!payload) {
-      element.textContent = "Трек появится после боя: наведите курсор на маркер или выберите событие в списке.";
+    if (isLivePayload(payload)) { updateLiveSelected(payload); return; }
+    if (!isPostPayload(payload)) {
+      element.textContent = "Выберите машину или видимое действие: здесь появятся только опубликованные (прошедшие гейтинг видимости) данные.";
       return;
     }
     const targetId = app.movement.hoverMarkerId || app.movement.selectedMarkerId;
@@ -1800,7 +1107,7 @@
     const payload = app.movement.payload;
     const listElement = byId("mv-event-list");
     const countElement = byId("mv-event-count");
-    if (!listElement || !payload) return;
+    if (!listElement || !isPostPayload(payload)) return;
     const allMarkers = Array.isArray(payload.event_markers) ? payload.event_markers : [];
     const items = visibleMarkers();
     listElement.replaceChildren();
@@ -1842,7 +1149,7 @@
     mv.selectedMarkerId = key;
     stopMovementPlayback();
     const payload = mv.payload;
-    if (payload && payload.track && Array.isArray(payload.track.points)) {
+    if (isPostPayload(payload) && payload.track && Array.isArray(payload.track.points)) {
       const points = payload.track.points;
       const target = typeof marker.sample_time === "number" ? marker.sample_time : null;
       if (target !== null) {
@@ -1884,7 +1191,7 @@
   function startMovementPlayback() {
     const mv = app.movement;
     const payload = mv.payload;
-    if (!payload || !payload.track || !Array.isArray(payload.track.points) || payload.track.points.length < 2) return;
+    if (!isPostPayload(payload) || !payload.track || !Array.isArray(payload.track.points) || payload.track.points.length < 2) return;
     const points = payload.track.points;
     if (mv.frame >= points.length - 1) mv.frame = 0;
     mv.playing = { time: points[mv.frame][0], lastTs: null };
@@ -1893,7 +1200,7 @@
     const step = (timestamp) => {
       if (!mv.playing) return;
       const currentPayload = mv.payload;
-      if (!currentPayload || !currentPayload.track) { stopMovementPlayback(); return; }
+      if (!isPostPayload(currentPayload) || !currentPayload.track) { stopMovementPlayback(); return; }
       const frames = currentPayload.track.points;
       if (mv.playing.lastTs === null) mv.playing.lastTs = timestamp;
       const delta = Math.max(0, (timestamp - mv.playing.lastTs) / 1000);
@@ -1975,6 +1282,228 @@
     };
   }
 
+  function liveBounds(payload, tracks) {
+    const bounds = payload && payload.track_bounds ? payload.track_bounds : {};
+    let minX = Number(bounds.min_x);
+    let maxX = Number(bounds.max_x);
+    let minZ = Number(bounds.min_z);
+    let maxZ = Number(bounds.max_z);
+    if (![minX, maxX, minZ, maxZ].every(Number.isFinite) || maxX < minX || maxZ < minZ) {
+      let first = true;
+      minX = maxX = minZ = maxZ = 0;
+      for (const track of tracks) {
+        for (const segment of track.segments) {
+          if (!Array.isArray(segment)) continue;
+          for (const point of segment) {
+            const x = point[1];
+            const z = point[3];
+            if (!Number.isFinite(x) || !Number.isFinite(z)) continue;
+            if (first) { minX = maxX = x; minZ = maxZ = z; first = false; }
+            else { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); }
+          }
+        }
+      }
+      if (first) return null;
+    }
+    if (maxX - minX < 1) { maxX += 0.5; minX -= 0.5; }
+    if (maxZ - minZ < 1) { maxZ += 0.5; minZ -= 0.5; }
+    return { minX, maxX, minZ, maxZ };
+  }
+
+  function livePlot(payload, tracks, width, height) {
+    const b = liveBounds(payload, tracks);
+    if (!b) return null;
+    const leftPad = 44;
+    const rightPad = 14;
+    const topPad = 14;
+    const bottomPad = 30;
+    const side = Math.max(60, Math.min(width - leftPad - rightPad, height - topPad - bottomPad));
+    const plotLeft = leftPad + Math.max(0, (width - leftPad - rightPad - side) / 2);
+    const plotTop = topPad + Math.max(0, (height - topPad - bottomPad - side) / 2);
+    const span = Math.max(b.maxX - b.minX, b.maxZ - b.minZ, 1) * 1.06;
+    const scale = side / span;
+    const centerX = (b.minX + b.maxX) / 2;
+    const centerZ = (b.minZ + b.maxZ) / 2;
+    const cx = plotLeft + side / 2;
+    const cy = plotTop + side / 2;
+    const toX = (x) => cx + (x - centerX) * scale;
+    const toY = (z) => cy - (z - centerZ) * scale;
+    return { plotLeft, plotTop, side, scale, centerX, centerZ, cx, cy, toX, toY };
+  }
+
+  function drawLiveCanvas(ctx, width, height) {
+    const mv = app.movement;
+    const payload = mv.payload;
+    const tracks = liveTracks(payload);
+    const plot = livePlot(payload, tracks, width, height);
+    if (!plot) {
+      drawPlaceholderGrid(ctx, width, height);
+      mv.liveView = null;
+      return;
+    }
+    const { plotLeft, plotTop, side, scale, centerX, centerZ, cx, cy, toX, toY } = plot;
+    mv.liveView = { plotLeft, plotTop, side, scale, centerX, centerZ, cx, cy };
+
+    const step = niceStep(side / scale, 5);
+    const halfSpan = side / (2 * scale);
+    const xTicks = [];
+    for (let value = Math.ceil((centerX - halfSpan) / step) * step, guard = 0; value <= centerX + halfSpan + step * 1e-6 && guard < 40; value += step, guard++) {
+      xTicks.push(Math.abs(value) < step * 1e-6 ? 0 : value);
+    }
+    const zTicks = [];
+    for (let value = Math.ceil((centerZ - halfSpan) / step) * step, guard = 0; value <= centerZ + halfSpan + step * 1e-6 && guard < 40; value += step, guard++) {
+      zTicks.push(Math.abs(value) < step * 1e-6 ? 0 : value);
+    }
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(plotLeft, plotTop, side, side);
+    ctx.clip();
+    ctx.lineWidth = 1;
+    for (const tick of xTicks) {
+      const x = Math.round(toX(tick)) + 0.5;
+      ctx.strokeStyle = tick === 0 ? "rgba(76, 201, 240, 0.22)" : "rgba(37, 52, 84, 0.62)";
+      ctx.beginPath();
+      ctx.moveTo(x, plotTop);
+      ctx.lineTo(x, plotTop + side);
+      ctx.stroke();
+    }
+    for (const tick of zTicks) {
+      const y = Math.round(toY(tick)) + 0.5;
+      ctx.strokeStyle = tick === 0 ? "rgba(76, 201, 240, 0.22)" : "rgba(37, 52, 84, 0.62)";
+      ctx.beginPath();
+      ctx.moveTo(plotLeft, y);
+      ctx.lineTo(plotLeft + side, y);
+      ctx.stroke();
+    }
+
+    const hoverId = mv.hoverVehicleId !== null && mv.hoverVehicleId !== undefined ? mv.hoverVehicleId : null;
+    const selectedId = mv.selectedVehicleId !== null && mv.selectedVehicleId !== undefined ? mv.selectedVehicleId : null;
+    const highlightKey = String(hoverId !== null ? hoverId : (selectedId !== null ? selectedId : ""));
+    const hasHighlight = hoverId !== null || selectedId !== null;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    for (const track of tracks) {
+      const highlighted = hasHighlight && String(track.entity_id) === highlightKey;
+      const color = relationColor(track.relation);
+      for (const segment of track.segments) {
+        if (!Array.isArray(segment) || !segment.length) continue;
+        ctx.beginPath();
+        let started = false;
+        let lastX = 0;
+        let lastY = 0;
+        for (const point of segment) {
+          const x = toX(point[1]);
+          const y = toY(point[3]);
+          if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+          if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+          lastX = x;
+          lastY = y;
+        }
+        if (!started) continue;
+        if (segment.length === 1) {
+          ctx.globalAlpha = highlighted ? 1 : 0.78;
+          ctx.beginPath();
+          ctx.arc(lastX, lastY, highlighted ? 3.2 : 2.2, 0, Math.PI * 2);
+          ctx.fillStyle = color;
+          ctx.fill();
+          continue;
+        }
+        if (highlighted) {
+          ctx.globalAlpha = 0.28;
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 6;
+          ctx.stroke();
+        }
+        ctx.globalAlpha = highlighted ? 1 : 0.78;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = highlighted ? 2.4 : 1.5;
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+
+    ctx.strokeStyle = "#253454";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(plotLeft + 0.5, plotTop + 0.5, side - 1, side - 1);
+    ctx.font = '10px "Cascadia Mono", Consolas, monospace';
+    ctx.fillStyle = "#64718f";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    for (const tick of xTicks) {
+      const x = toX(tick);
+      if (x < plotLeft - 1 || x > plotLeft + side + 1) continue;
+      ctx.fillText(fmtTick(tick, step), x, plotTop + side + 6);
+    }
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    for (const tick of zTicks) {
+      const y = toY(tick);
+      if (y < plotTop - 1 || y > plotTop + side + 1) continue;
+      ctx.fillText(fmtTick(tick, step), plotLeft - 6, y);
+    }
+    ctx.fillStyle = "rgba(139, 153, 184, 0.75)";
+    ctx.font = '10.5px "Segoe UI", sans-serif';
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillText("Z ↑", plotLeft + 6, plotTop + 5);
+    ctx.textAlign = "right";
+    ctx.textBaseline = "bottom";
+    ctx.fillText("X →", plotLeft + side - 5, plotTop + side - 4);
+
+    const vehicles = Array.isArray(payload.vehicles) ? payload.vehicles : [];
+    const exposed = [];
+    for (const vehicle of vehicles) {
+      if (!vehicle || !vehicle.exposed || !vehicle.position) continue;
+      const p = vehicle.position;
+      if (!Number.isFinite(p.x) || !Number.isFinite(p.z)) continue;
+      const x = toX(p.x);
+      const y = toY(p.z);
+      if (x < plotLeft - 2 || x > plotLeft + side + 2 || y < plotTop - 2 || y > plotTop + side + 2) continue;
+      exposed.push({ vehicle, x, y });
+    }
+    for (const item of exposed) {
+      const { vehicle, x, y } = item;
+      const highlighted = hasHighlight && String(vehicle.entity_id) === highlightKey;
+      const color = relationColor(vehicle.relation);
+      const radius = (vehicle.relation === "self" ? 5.6 : 4.4) + (highlighted ? 1 : 0);
+      if (highlighted) {
+        ctx.beginPath();
+        ctx.arc(x, y, radius + 5, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.88)";
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "#081018";
+      ctx.stroke();
+    }
+    ctx.font = '600 10px "Segoe UI", sans-serif';
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    for (const item of exposed) {
+      const { vehicle, x, y } = item;
+      const highlighted = hasHighlight && String(vehicle.entity_id) === highlightKey;
+      const label = String(vehicle.nickname || ("#" + vehicle.entity_id)).slice(0, 14);
+      const textWidth = ctx.measureText(label).width;
+      let labelX = x + 8;
+      if (labelX + textWidth > plotLeft + side - 2) labelX = x - 8 - textWidth;
+      let labelY = y - 8;
+      if (labelY < plotTop + 7) labelY = y + 10;
+      if (labelY > plotTop + side - 6) labelY = y - 10;
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(8, 12, 24, 0.86)";
+      ctx.strokeText(label, labelX, labelY);
+      ctx.fillStyle = highlighted ? "#ffffff" : "rgba(202, 214, 238, 0.9)";
+      ctx.fillText(label, labelX, labelY);
+    }
+  }
+
   function drawMovementCanvas() {
     const canvas = byId("mv-canvas");
     if (!canvas) return;
@@ -1984,7 +1513,12 @@
     ctx.clearRect(0, 0, width, height);
     ctx.fillStyle = "#0a1020";
     ctx.fillRect(0, 0, width, height);
-    if (!payload || payload.status !== "ready" || !payload.track || !Array.isArray(payload.track.points) || !payload.track.points.length) {
+    if (isLivePayload(payload)) {
+      drawLiveCanvas(ctx, width, height);
+      return;
+    }
+    mv.liveView = null;
+    if (!isPostPayload(payload) || !payload.track || !Array.isArray(payload.track.points) || !payload.track.points.length) {
       drawPlaceholderGrid(ctx, width, height);
       mv.view = null;
       return;
@@ -2185,7 +1719,7 @@
     const frameElement = byId("mv-frame");
     const slider = byId("mv-slider");
     if (!coordsElement || !timeElement || !frameElement) return;
-    if (!payload || payload.status !== "ready" || !payload.track || !Array.isArray(payload.track.points) || !payload.track.points.length) {
+    if (!isPostPayload(payload) || !payload.track || !Array.isArray(payload.track.points) || !payload.track.points.length) {
       coordsElement.textContent = "—";
       timeElement.textContent = "—";
       timeElement.title = "";
@@ -2221,6 +1755,38 @@
     frameElement.textContent = (index + 1) + " / " + points.length;
   }
 
+  function updateLiveReadout(payload) {
+    const mv = app.movement;
+    const coordsElement = byId("mv-coords");
+    const timeElement = byId("mv-time");
+    if (!coordsElement || !timeElement) return;
+    const vehicles = Array.isArray(payload.vehicles) ? payload.vehicles : [];
+    const selectedId = mv.selectedVehicleId;
+    let vehicle = selectedId !== null && selectedId !== undefined ? vehicles.find((item) => item && item.entity_id === selectedId) : null;
+    if (!vehicle) vehicle = vehicles.find((item) => item && item.exposed && item.position) || null;
+    if (!vehicle || !vehicle.exposed || !vehicle.position) {
+      coordsElement.textContent = "—";
+      timeElement.textContent = selectedId !== null && selectedId !== undefined && vehicle ? "позиция скрыта (вне Visibility=True)" : "—";
+      timeElement.title = "";
+      return;
+    }
+    const p = vehicle.position;
+    coordsElement.textContent = "X " + fmtNumber(p.x, 1) + " · Y " + fmtNumber(p.y, 1) + " · Z " + fmtNumber(p.z, 1);
+    let timeText = (vehicle.nickname || ("entity " + vehicle.entity_id)) + " · t = " + fmtNumber(p.time, 2) + " с";
+    let timeTitle = "Время по часам записи реплея (секунды от StartRecording), без интерполяции.";
+    if (p.occurred_at) {
+      const date = new Date(p.occurred_at);
+      if (!Number.isNaN(date.getTime())) {
+        timeText += " · " + fmtLocalTime(date.toISOString()).slice(0, 8) + " (" + zoneLabel(date) + ", derived)";
+        timeTitle += "\nМестное время: " + fmtLocalTime(date.toISOString()) + " (" + zoneLabel(date) + ")" +
+          "\nUTC: " + date.toISOString() +
+          "\nПривязка к местному времени производная (отметка начала записи реплея в логе).";
+      }
+    }
+    timeElement.textContent = timeText;
+    timeElement.title = timeTitle;
+  }
+
   function syncFilterButtons() {
     document.querySelectorAll(".mv-filter").forEach((button) => {
       const category = button.dataset.category;
@@ -2228,15 +1794,149 @@
     });
   }
 
+  function renderLiveVehicleList(payload) {
+    const mv = app.movement;
+    const listElement = byId("mv-vehicle-list");
+    const countElement = byId("mv-live-vehicles-count");
+    if (!listElement) return;
+    const vehicles = Array.isArray(payload.vehicles) ? payload.vehicles : [];
+    const exposedCount = vehicles.filter((vehicle) => vehicle && vehicle.exposed && vehicle.position).length;
+    if (countElement) countElement.textContent = "· видимых сейчас: " + exposedCount + " из " + vehicles.length;
+    listElement.replaceChildren();
+    const fragment = document.createDocumentFragment();
+    for (const vehicle of vehicles) {
+      if (!vehicle || vehicle.entity_id === undefined || vehicle.entity_id === null) continue;
+      const entityId = vehicle.entity_id;
+      const button = node("button", "mv-vehicle-item" + (mv.selectedVehicleId === entityId ? " selected" : ""));
+      button.type = "button";
+      button.dataset.entityId = String(entityId);
+      const name = node("span", "mv-vehicle-name");
+      const dot = node("span", "mv-live-dot " + relationClass(vehicle.relation));
+      name.append(
+        dot,
+        node("span", "", (vehicle.nickname || ("entity " + entityId)) + " "),
+        node("span", "mv-vehicle-rel", vehicle.relation_label || vehicle.relation || "?")
+      );
+      let stateText = "вне видимости";
+      let stateClass = "mv-vehicle-state hidden-state";
+      if (vehicle.exposed && vehicle.position) {
+        stateText = "видима · t=" + fmtNumber(vehicle.position.time, 1) + "с";
+        stateClass = "mv-vehicle-state visible";
+      } else if (vehicle.relation === "self" || vehicle.relation === "ally") {
+        stateText = "видимых кадров пока нет";
+        stateClass = "mv-vehicle-state";
+      } else if (vehicle.visibility === "unknown") {
+        stateText = "visibility unknown";
+        stateClass = "mv-vehicle-state";
+      }
+      const state = node("span", stateClass, stateText);
+      const statsParts = [];
+      if (vehicle.hp) statsParts.push("HP " + (vehicle.hp.current_hp ?? "?") + "/" + (vehicle.hp.initial_hp ?? "?"));
+      if (vehicle.turret_yaw) statsParts.push("башня " + fmtNumber(vehicle.turret_yaw.yaw_deg, 0) + "°");
+      if (isFiniteNumber(vehicle.distance_m)) statsParts.push(fmtNumber(vehicle.distance_m, 0) + " м");
+      if (vehicle.frames_exposed) statsParts.push("кадров " + vehicle.frames_exposed);
+      if (vehicle.relation === "self") statsParts.unshift("вы");
+      const stats = node("span", "mv-vehicle-stats", statsParts.join(" · ") || "наблюдений пока нет");
+      button.append(name, state, stats);
+      button.title = liveVehicleInfoText(vehicle, payload);
+      button.addEventListener("mouseenter", () => {
+        mv.hoverVehicleId = entityId;
+        updateMovementSelected();
+        drawMovementCanvas();
+      });
+      button.addEventListener("mouseleave", () => {
+        if (mv.hoverVehicleId === entityId) {
+          mv.hoverVehicleId = null;
+          updateMovementSelected();
+          drawMovementCanvas();
+        }
+      });
+      button.addEventListener("click", () => {
+        mv.selectedActionKey = null;
+        mv.hoverActionKey = null;
+        mv.selectedVehicleId = mv.selectedVehicleId === entityId ? null : entityId;
+        updateLiveSelectionClasses();
+        updateLiveSelected(payload);
+        updateLiveReadout(payload);
+        drawMovementCanvas();
+      });
+      fragment.appendChild(button);
+    }
+    listElement.appendChild(fragment);
+  }
+
+  function renderLiveActionList(payload) {
+    const mv = app.movement;
+    const listElement = byId("mv-action-list");
+    const countElement = byId("mv-live-actions-count");
+    if (!listElement) return;
+    const entries = liveActionEntries(payload);
+    const summary = payload.action_summary || {};
+    const total = summary.total ?? entries.length;
+    if (countElement) countElement.textContent = "· в ленте " + entries.length + " из " + total + " видимых (гейтинг видимости)";
+    listElement.replaceChildren();
+    const fragment = document.createDocumentFragment();
+    for (let index = entries.length - 1; index >= 0; index--) {
+      const entry = entries[index];
+      const action = entry.action;
+      const button = node("button", "mv-action-item" + (mv.selectedActionKey === entry.key ? " selected" : ""));
+      button.type = "button";
+      button.dataset.actionKey = entry.key;
+      const time = node("span", "mv-action-time", "t=" + fmtNumber(action.time, 1) + "с");
+      const label = node("span", "mv-action-label", liveActionLabel(action));
+      button.append(time, label);
+      button.title = liveActionInfoText(action);
+      button.addEventListener("mouseenter", () => {
+        mv.hoverActionKey = entry.key;
+        updateMovementSelected();
+      });
+      button.addEventListener("mouseleave", () => {
+        if (mv.hoverActionKey === entry.key) {
+          mv.hoverActionKey = null;
+          updateMovementSelected();
+        }
+      });
+      button.addEventListener("click", () => {
+        mv.selectedVehicleId = null;
+        mv.hoverVehicleId = null;
+        mv.selectedActionKey = mv.selectedActionKey === entry.key ? null : entry.key;
+        updateLiveSelectionClasses();
+        updateLiveSelected(payload);
+        updateLiveReadout(payload);
+        drawMovementCanvas();
+      });
+      fragment.appendChild(button);
+    }
+    listElement.appendChild(fragment);
+  }
+
+  function updateLiveSelectionClasses() {
+    const mv = app.movement;
+    const vehicleList = byId("mv-vehicle-list");
+    if (vehicleList) {
+      for (const child of vehicleList.children) {
+        child.classList.toggle("selected", child.dataset.entityId === String(mv.selectedVehicleId));
+      }
+    }
+    const actionList = byId("mv-action-list");
+    if (actionList) {
+      for (const child of actionList.children) {
+        child.classList.toggle("selected", child.dataset.actionKey === mv.selectedActionKey);
+      }
+    }
+  }
+
   function renderMovement() {
     const mv = app.movement;
     const status = mv.status || { status: "idle", battle_id: null, reason: null, provenance: "unavailable" };
     const payload = mv.payload;
-    const hasTrack = Boolean(
-      payload && payload.status === "ready" && payload.track &&
-      Array.isArray(payload.track.points) && payload.track.points.length
-    );
-    const stateName = hasTrack ? "ready" : (status.status || "idle");
+    const payloadType = payloadKind(payload);
+    const hasLive = payloadType === "live";
+    const hasTrack = payloadType === "post" && Boolean(payload.track && Array.isArray(payload.track.points) && payload.track.points.length);
+    const statusName = status.status || "idle";
+    let stateName = statusName;
+    if (hasLive) stateName = statusName === "live" || statusName === "stale" ? statusName : "live";
+    else if (hasTrack) stateName = "ready";
     const badge = byId("mv-status-badge");
     if (badge) {
       badge.textContent = MV_STATUS_LABELS[stateName] || stateName;
@@ -2245,7 +1945,9 @@
     const provenanceElement = byId("mv-provenance");
     if (provenanceElement) {
       provenanceElement.textContent = "provenance: " + (
-        hasTrack && payload.provenance ? payload.provenance : (status.provenance || "unavailable")
+        hasLive || hasTrack
+          ? (payload.provenance || status.provenance || "unavailable")
+          : (status.provenance || "unavailable")
       );
     }
     const overlay = byId("mv-overlay");
@@ -2253,44 +1955,88 @@
     const overlayText = byId("mv-overlay-text");
     const statusText = byId("mv-status-text");
     const footnote = byId("mv-footnote");
+    const battleLine = status.battle_id ? "\nБой: " + status.battle_id : "";
     if (overlay && overlayTitle && overlayText && statusText && footnote) {
       if (hasTrack) {
         overlay.hidden = true;
         statusText.textContent =
           "Трек машины игрока из реплея после боя: " + payload.track.point_count + " кадров, " +
           fmtNumber(payload.track.first_time, 1) + "–" + fmtNumber(payload.track.last_time, 1) +
-          " с шкалы записи реплея. В реальном времени координаты в логе отсутствуют.";
+          " с шкалы записи реплея. Live-координаты закончились с завершением боя.";
         footnote.textContent =
           "Источник: декодированный реплей после боя (provenance: post_battle_replay_decoded). " +
           "Кадры движения взяты из вывода декодера без интерполяции; время — секунды от StartRecording. " +
           "События реплея — выстрелы, урон и уничтожения с участием машины игрока; позиции событий — ближайший кадр трека (derived). " +
           "События лога привязаны к шкале реплея по отметкам StartRecording/StopRecording из лога (derived).";
+      } else if (hasLive) {
+        const liveTrackCount = liveTracks(payload).length;
+        if (liveTrackCount > 0) {
+          overlay.hidden = true;
+        } else {
+          overlay.hidden = false;
+          overlayTitle.textContent = "Live-запись: видимых кадров движения пока нет";
+          overlayText.textContent = (status.reason || "Live-запись читается; ожидание видимых кадров движения.") + battleLine;
+        }
+        const source = payload.source || {};
+        const vehicles = Array.isArray(payload.vehicles) ? payload.vehicles : [];
+        const exposedCount = vehicles.filter((vehicle) => vehicle && vehicle.exposed && vehicle.position).length;
+        const staleSeconds = Number(source.stale_seconds);
+        let liveText =
+          "Live-запись (карта " + (payload.map || "unknown") + ", статус " + stateName + "): видимых машин " +
+          exposedCount + " из " + vehicles.length + " · видимых кадров движения " + (payload.total_track_points ?? 0) +
+          " · пакетов " + (source.packet_count ?? "—") + " · часы записи " + fmtNumber(source.clock, 1) + " с";
+        if (Number.isFinite(staleSeconds) && staleSeconds >= 2) {
+          liveText += " · новых данных нет " + fmtNumber(staleSeconds, 1) + " с";
+        }
+        liveText += ". Противники публикуются только в подтверждённых интервалах Visibility=True; вне видимости трек разорван, скрытые кадры не выводятся.";
+        statusText.textContent = liveText;
+        footnote.textContent =
+          "Live-режим: видимые кадры из предварительной записи recording_*.tbreplay/data.replay (provenance: live_replay_recording). " +
+          "Своя машина и союзники видны всегда; противники — только при Visibility=True; сущности вне ростера исключены. " +
+          "Сырые скрытые кадры потока не публикуются и не интерполируются. После завершения боя панель переключится на трек машины игрока из декодированного реплея (post_battle_replay_decoded).";
       } else {
         overlay.hidden = false;
-        statusText.textContent = status.reason || (
-          stateName === "idle"
-            ? "Ожидание боя. Во время боя координаты движения недоступны; после боя трек появится из реплея."
-            : "Трек движения пока недоступен."
-        );
-        const battleLine = status.battle_id ? "\nБой: " + status.battle_id : "";
-        let title = "Координаты в реальном времени недоступны";
-        let text = "Игровой лог не содержит координат X/Y/Z. События боя идут в таблице ниже в реальном времени; трек движения появится в этом квадрате после окончания боя из реплея." + battleLine;
+        let title = "Трек движения пока недоступен";
+        let text = status.reason || "Данные движения ещё не опубликованы.";
         if (stateName === "idle") {
           title = "Ожидание боя";
-          text = "Во время боя координаты движения в логе недоступны. После завершения боя здесь появится трек машины игрока из реплея.";
+          text = "Во время боя видимые координаты читаются из предварительной записи recording_*.tbreplay/data.replay; после боя здесь появится трек машины игрока из декодированного реплея.";
+        } else if (stateName === "waiting") {
+          title = "Ожидание live-записи";
+          text = (status.reason || "Ожидание предварительной записи recording_*.tbreplay/data.replay…") + battleLine;
+        } else if (stateName === "unavailable_live") {
+          title = "Live-координаты недоступны";
+          text = (status.reason || "Чтение предварительной live-записи недоступно.") + battleLine;
+        } else if (stateName === "live") {
+          title = "Live-запись без опубликованного снимка";
+          text = (status.reason || "Live-запись читается; ожидание видимых данных.") + battleLine;
+        } else if (stateName === "stale") {
+          title = "Live-запись временно недоступна";
+          text = (status.reason || "Файл live-записи временно недоступен.") + battleLine;
         } else if (stateName === "pending" || stateName === "queued" || stateName === "decoding") {
           title = "Постбоевой разбор реплея…";
           text = (status.reason || "Ожидание реплея и разбора.") + battleLine;
         } else if (stateName === "ready") {
           title = "Загрузка трека…";
           text = "Трек готов; загрузка кадров движения в квадрат." + battleLine;
-        } else if (stateName === "unavailable" || stateName === "error") {
+        } else if (stateName === "unavailable") {
           title = "Трек движения недоступен";
           text = (status.reason || "Реплей не разобран.") + battleLine;
+        } else if (stateName === "error") {
+          title = "Ошибка получения данных движения";
+          text = (status.reason || "Ошибка.") + battleLine;
         }
         overlayTitle.textContent = title;
         overlayText.textContent = text;
-        footnote.textContent = "Игровой лог не содержит координат движения; live-позиции недоступны (provenance: unavailable). Ничего не дорисовывается и не интерполируется.";
+        statusText.textContent = status.reason || (
+          stateName === "idle"
+            ? "Ожидание боя: live-координаты появятся из предварительной записи recording_*.tbreplay/data.replay, когда она начнёт заполняться."
+            : "Данные движения ещё не опубликованы."
+        );
+        footnote.textContent =
+          "Live-координаты читаются из предварительной записи recording_*.tbreplay/data.replay во время боя " +
+          "(provenance: live_replay_recording, только видимое); после боя — трек машины игрока из декодированного реплея " +
+          "(post_battle_replay_decoded). Ничего не дорисовывается и не интерполируется.";
       }
     }
 
@@ -2298,28 +2044,86 @@
       const element = byId(id);
       if (element) element.textContent = text;
     };
+    const setLabel = (id, text) => setText(id, text);
     if (hasTrack) {
+      setLabel("mv-label-player", "Игрок / машина");
+      setLabel("mv-label-map", "Карта");
+      setLabel("mv-label-points", "Кадров трека");
+      setLabel("mv-label-length", "Длина пути (X/Z)");
+      setLabel("mv-label-coords", "Координаты кадра X / Y / Z, м");
+      setLabel("mv-label-time", "Время кадра");
       const player = payload.player || {};
       setText("mv-player", (player.nickname || "—") + " · " + (player.tank_name || "—"));
       setText("mv-map", payload.map || "unknown");
       setText("mv-points", String(payload.track.point_count));
       setText("mv-length", fmtNumber(payload.track.planar_path_length_m, 1) + " м");
+      updateMovementReadout();
+    } else if (hasLive) {
+      setLabel("mv-label-player", "Игрок (recorder)");
+      setLabel("mv-label-map", "Карта");
+      setLabel("mv-label-points", "Видимых кадров треков");
+      setLabel("mv-label-length", "Длина видимых треков (X/Z)");
+      setLabel("mv-label-coords", "Позиция выбранной машины X / Y / Z, м");
+      setLabel("mv-label-time", "Время позиции");
+      const recorder = payload.recorder || {};
+      setText("mv-player", (recorder.nickname || "—") + " · live");
+      setText("mv-map", payload.map || "unknown");
+      setText("mv-points", String(payload.total_track_points ?? 0));
+      setText("mv-length", fmtNumber(livePathLength(payload), 1) + " м");
+      updateLiveReadout(payload);
     } else {
+      setLabel("mv-label-player", "Игрок / машина");
+      setLabel("mv-label-map", "Карта");
+      setLabel("mv-label-points", "Кадров трека");
+      setLabel("mv-label-length", "Длина пути (X/Z)");
+      setLabel("mv-label-coords", "Координаты кадра X / Y / Z, м");
+      setLabel("mv-label-time", "Время кадра");
       setText("mv-player", "—");
       setText("mv-map", "—");
       setText("mv-points", "—");
       setText("mv-length", "—");
+      updateMovementReadout();
     }
+
     const controls = byId("mv-controls");
     const filters = byId("mv-filters");
     const legend = byId("mv-legend");
-    const listWrap = byId("mv-event-list-wrap");
+    const eventWrap = byId("mv-event-list-wrap");
+    const liveLegend = byId("mv-live-legend");
+    const vehiclesWrap = byId("mv-live-vehicles-wrap");
+    const actionsWrap = byId("mv-live-actions-wrap");
     if (controls) controls.hidden = !hasTrack;
     if (filters) filters.hidden = !hasTrack;
     if (legend) legend.hidden = !hasTrack;
-    if (listWrap) listWrap.hidden = !hasTrack;
+    if (eventWrap) eventWrap.hidden = !hasTrack;
+    if (liveLegend) liveLegend.hidden = !hasLive;
+    if (vehiclesWrap) vehiclesWrap.hidden = !hasLive;
+    if (actionsWrap) actionsWrap.hidden = !hasLive;
+
+    if (hasLive) {
+      const vehiclesKey = String(payload.generated_at || "") + "|" + String(payload.total_track_points ?? "");
+      if (vehiclesKey !== mv.vehiclesKey) {
+        mv.vehiclesKey = vehiclesKey;
+        renderLiveVehicleList(payload);
+      }
+      const actionsKey = String(payload.generated_at || "");
+      if (actionsKey !== mv.actionsKey) {
+        mv.actionsKey = actionsKey;
+        renderLiveActionList(payload);
+      }
+      updateLiveSelectionClasses();
+    } else {
+      mv.vehiclesKey = "";
+      mv.actionsKey = "";
+      const vehicleList = byId("mv-vehicle-list");
+      if (vehicleList) vehicleList.replaceChildren();
+      const actionList = byId("mv-action-list");
+      if (actionList) actionList.replaceChildren();
+      setText("mv-live-vehicles-count", "");
+      setText("mv-live-actions-count", "");
+    }
+
     syncFilterButtons();
-    updateMovementReadout();
     if (hasTrack) {
       const listKey = String(payload.generated_at || "") + "|" + JSON.stringify(mv.filters);
       if (listKey !== mv.listKey) {
@@ -2343,44 +2147,109 @@
     if (!status || typeof status !== "object") return "none";
     return [
       status.battle_id ?? "",
+      status.source ?? "",
       status.status ?? "",
       status.reason ?? "",
+      status.live_coordinates ?? "",
+      status.provenance ?? "",
       status.decoded_at ?? "",
       status.started_at ?? "",
       status.movement_file ?? "",
-      status.provenance ?? "",
+      status.packet_count ?? "",
+      status.data_version ?? "",
     ].join("|");
   }
 
-  function resetMovementForBattle(battleId) {
+  function clearMovementPayload() {
     const mv = app.movement;
     stopMovementPlayback();
     mv.payload = null;
     mv.listKey = "";
-    mv.fetchedBattleId = null;
-    mv.fetching = false;
-    mv.frame = 0;
+    mv.view = null;
+    mv.liveView = null;
+    mv.vehiclesKey = "";
+    mv.actionsKey = "";
+    mv.selectedVehicleId = null;
+    mv.hoverVehicleId = null;
+    mv.selectedActionKey = null;
+    mv.hoverActionKey = null;
     mv.hoverMarkerId = null;
     mv.selectedMarkerId = null;
+    mv.frame = 0;
+  }
+
+  function resetMovementForBattle(battleId) {
+    const mv = app.movement;
+    clearMovementPayload();
+    mv.fetchedBattleId = null;
+    mv.fetching = false;
+    mv.fetchKey = "";
     mv.battleId = battleId ?? null;
-    mv.view = null;
   }
 
   function applyMovementPayload(payload) {
-    if (!payload || typeof payload !== "object" || payload.status !== "ready" || !payload.track) return false;
+    const kind = payloadKind(payload);
+    if (kind !== "live" && kind !== "post") return false;
+    if (kind === "post" && (!payload.track || !Array.isArray(payload.track.points) || !payload.track.points.length)) return false;
     const mv = app.movement;
     const payloadBattle = payload.battle_id ?? null;
-    const changed = !mv.payload || mv.payload.battle_id !== payload.battle_id || mv.payload.generated_at !== payload.generated_at;
-    if (mv.battleId !== payloadBattle) resetMovementForBattle(payloadBattle);
-    mv.payload = payload;
-    mv.battleId = payloadBattle;
-    mv.fetchedBattleId = payloadBattle;
-    if (changed) {
+    let prev = mv.payload;
+    let prevKind = payloadKind(prev);
+    const prevBattle = prev ? (prev.battle_id ?? null) : null;
+    if (prev && payloadBattle !== null && prevBattle !== null && prevBattle !== payloadBattle) {
+      resetMovementForBattle(payloadBattle);
+      prev = mv.payload;
+      prevKind = payloadKind(prev);
+    }
+    const prevLiveBattle = prev ? (prev.battle_id ?? null) : null;
+    if (kind === "live" && prevKind === "post" && prevLiveBattle === payloadBattle) return false;
+    const changed = !prev || prev.battle_id !== payload.battle_id || prev.generated_at !== payload.generated_at || prevKind !== kind;
+    if (kind === "live" && (prevKind !== "live" || prevLiveBattle !== payloadBattle)) {
       stopMovementPlayback();
+      mv.selectedVehicleId = null;
+      mv.hoverVehicleId = null;
+      mv.selectedActionKey = null;
+      mv.hoverActionKey = null;
+      mv.vehiclesKey = "";
+      mv.actionsKey = "";
+      mv.liveView = null;
+      mv.view = null;
+      mv.listKey = "";
+      mv.hoverMarkerId = null;
+      mv.selectedMarkerId = null;
+      mv.frame = 0;
+    }
+    if (kind === "post" && (prevKind !== "post" || prevLiveBattle !== payloadBattle)) {
+      stopMovementPlayback();
+      mv.selectedVehicleId = null;
+      mv.hoverVehicleId = null;
+      mv.selectedActionKey = null;
+      mv.hoverActionKey = null;
+      mv.vehiclesKey = "";
+      mv.actionsKey = "";
+      mv.liveView = null;
       mv.frame = 0;
       mv.hoverMarkerId = null;
       mv.selectedMarkerId = null;
       mv.listKey = "";
+    }
+    mv.payload = payload;
+    mv.battleId = payloadBattle ?? mv.battleId;
+    mv.fetchedBattleId = payloadBattle;
+    mv.fetching = false;
+    if (changed) {
+      if (kind === "post") {
+        stopMovementPlayback();
+        mv.frame = 0;
+        mv.hoverMarkerId = null;
+        mv.selectedMarkerId = null;
+        mv.listKey = "";
+      } else {
+        stopMovementPlayback();
+        mv.liveView = null;
+        mv.vehiclesKey = "";
+        mv.actionsKey = "";
+      }
     }
     return changed;
   }
@@ -2388,24 +2257,37 @@
   function ensureMovementPayload() {
     const mv = app.movement;
     const status = mv.status;
-    if (!status || status.status !== "ready" || !status.battle_id) return;
-    if (mv.payload && mv.payload.battle_id === status.battle_id) return;
-    if (mv.fetching || mv.fetchedBattleId === status.battle_id) return;
+    if (!status || !status.battle_id) return;
+    const kind = movementStatusKind(status);
+    let wantKind = null;
+    if (kind === "post" && status.status === "ready") wantKind = "post";
+    else if (kind === "live" && (status.status === "live" || status.status === "stale") && status.live_coordinates === "available") wantKind = "live";
+    if (!wantKind) return;
+    const battleId = status.battle_id;
+    const current = mv.payload;
+    if (current && payloadKind(current) === wantKind && current.battle_id === battleId) return;
+    if (mv.fetching) return;
+    const requestKey = wantKind + "|" + battleId;
+    if (mv.fetchKey === requestKey) return;
     mv.fetching = true;
-    const requestedBattle = status.battle_id;
-    fetch("/api/movement?battle_id=" + encodeURIComponent(requestedBattle), { cache: "no-store" })
+    fetch("/api/movement?battle_id=" + encodeURIComponent(battleId), { cache: "no-store" })
       .then((response) => (response.ok ? response.json() : null))
       .then((data) => {
         if (!data) return;
-        if (data.status === "ready" && data.battle_id === requestedBattle) {
-          applyMovementPayload(data);
-          renderMovement();
-        } else {
-          mv.fetchedBattleId = requestedBattle;
+        const gotKind = payloadKind(data);
+        if (gotKind !== wantKind || data.battle_id !== battleId) {
+          app.movement.fetchKey = requestKey;
+          app.movement.fetchedBattleId = battleId;
+          return;
         }
+        const liveStatus = app.movement.status || {};
+        if (liveStatus.battle_id !== battleId || movementStatusKind(liveStatus) !== kind) return;
+        app.movement.fetchKey = "";
+        applyMovementPayload(data);
+        renderMovement();
       })
-      .catch(() => { /* next poll tick retries */ })
-      .finally(() => { mv.fetching = false; });
+      .catch(() => { app.movement.fetchKey = ""; })
+      .finally(() => { app.movement.fetching = false; });
   }
 
   function handleMovementStatus(status, options = {}) {
@@ -2413,36 +2295,100 @@
     const mv = app.movement;
     const key = movementStatusKey(status);
     const battleId = status.battle_id ?? null;
+    const kind = movementStatusKind(status);
     const battleChanged = battleId !== mv.battleId;
     const changed = key !== mv.statusKey;
-    if (!battleChanged && !changed && !options.force) {
+    if (battleChanged) resetMovementForBattle(battleId);
+    let cleared = false;
+    const current = mv.payload;
+    if (current) {
+      const pk = payloadKind(current);
+      const sameBattle = (current.battle_id ?? null) === battleId;
+      const keepLive = kind === "live" && pk === "live" && sameBattle && status.status !== "unavailable_live" && status.live_coordinates === "available";
+      const keepPost = kind === "post" && pk === "post" && sameBattle;
+      if (!keepLive && !keepPost) {
+        clearMovementPayload();
+        cleared = true;
+      }
+    }
+    if (!battleChanged && !changed && !cleared && !options.force) {
       ensureMovementPayload();
       return;
     }
-    if (battleChanged) resetMovementForBattle(battleId);
     mv.status = status;
     mv.battleId = battleId;
     mv.statusKey = key;
     renderMovement();
-    if (status.status === "ready") ensureMovementPayload();
+    ensureMovementPayload();
   }
 
   function applyMovementEvent(message) {
     if (!message || typeof message !== "object") return;
     const status = message.status || {};
     const payload = message.payload || null;
-    if (payload && payload.status === "ready") applyMovementPayload(payload);
     const mv = app.movement;
     const key = movementStatusKey(status);
-    const battleId = status.battle_id ?? mv.battleId;
-    if (mv.battleId !== battleId && !(payload && payload.battle_id === battleId)) {
-      resetMovementForBattle(battleId);
-    }
+    const battleId = status.battle_id ?? null;
+    const kind = movementStatusKind(status);
+    // Ignore movement frames for an older battle while the dashboard is
+    // already showing another active/last battle (late post-battle race).
+    const shown = app.data || {};
+    const activeId = shown.active_battle ? shown.active_battle.battle_id : null;
+    const lastId = shown.last_battle ? shown.last_battle.battle_id : null;
+    if (app.data && battleId !== null && battleId !== activeId && battleId !== lastId) return;
+    if (battleId !== mv.battleId) resetMovementForBattle(battleId);
     mv.status = status;
     mv.battleId = battleId;
     mv.statusKey = key;
+    let accepted = false;
+    if (payload) {
+      const pk = payloadKind(payload);
+      const consistent =
+        (pk === "live" && kind === "live" && status.live_coordinates === "available") ||
+        (pk === "post" && kind === "post");
+      if (consistent && (payload.battle_id ?? null) === battleId) {
+        accepted = true;
+        applyMovementPayload(payload);
+      }
+    }
+    if (!accepted) {
+      const current = mv.payload;
+      if (current) {
+        const pk = payloadKind(current);
+        const sameBattle = (current.battle_id ?? null) === battleId;
+        const keepLive = kind === "live" && pk === "live" && sameBattle && status.status !== "unavailable_live" && status.live_coordinates === "available";
+        const keepPost = kind === "post" && pk === "post" && sameBattle;
+        if (!keepLive && !keepPost) clearMovementPayload();
+      }
+    }
     renderMovement();
-    if (status.status === "ready" && !mv.payload) ensureMovementPayload();
+    ensureMovementPayload();
+  }
+
+  function liveVehicleAtCanvasPoint(clientX, clientY) {
+    const mv = app.movement;
+    const payload = mv.payload;
+    const view = mv.liveView;
+    const canvas = byId("mv-canvas");
+    if (!isLivePayload(payload) || !view || !canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    const vehicles = Array.isArray(payload.vehicles) ? payload.vehicles : [];
+    let best = null;
+    let bestDistance = 15;
+    for (const vehicle of vehicles) {
+      if (!vehicle || !vehicle.exposed || !vehicle.position) continue;
+      const p = vehicle.position;
+      if (!Number.isFinite(p.x) || !Number.isFinite(p.z)) continue;
+      const point = worldToCanvas(view, p.x, p.z);
+      const distance = Math.hypot(point.x - x, point.y - y);
+      if (distance <= bestDistance) {
+        bestDistance = distance;
+        best = vehicle;
+      }
+    }
+    return best;
   }
 
   function markerAtCanvasPoint(clientX, clientY) {
@@ -2450,7 +2396,7 @@
     const payload = mv.payload;
     const view = mv.view;
     const canvas = byId("mv-canvas");
-    if (!payload || !view || !canvas) return null;
+    if (!isPostPayload(payload) || !view || !canvas) return null;
     const rect = canvas.getBoundingClientRect();
     const x = clientX - rect.left;
     const y = clientY - rect.top;
@@ -2475,9 +2421,9 @@
     const slider = byId("mv-slider");
     if (slider) {
       slider.addEventListener("input", () => {
-        stopMovementPlayback();
         const payload = app.movement.payload;
-        if (!payload || !payload.track || !Array.isArray(payload.track.points)) return;
+        if (!isPostPayload(payload) || !payload.track || !Array.isArray(payload.track.points)) return;
+        stopMovementPlayback();
         const value = parseInt(slider.value, 10);
         app.movement.frame = Math.max(0, Math.min(payload.track.points.length - 1, Number.isFinite(value) ? value : 0));
         updateMovementReadout();
@@ -2491,7 +2437,7 @@
         filters[category] = !filters[category];
         button.classList.toggle("on", Boolean(filters[category]));
         app.movement.listKey = "";
-        if (app.movement.payload) {
+        if (isPostPayload(app.movement.payload)) {
           renderMarkerList();
           const visible = visibleMarkers();
           if (app.movement.hoverMarkerId && !visible.some((item) => item.key === app.movement.hoverMarkerId)) {
@@ -2509,6 +2455,17 @@
     const canvas = byId("mv-canvas");
     if (canvas) {
       canvas.addEventListener("mousemove", (event) => {
+        if (isLivePayload(app.movement.payload)) {
+          const hitVehicle = liveVehicleAtCanvasPoint(event.clientX, event.clientY);
+          const nextId = hitVehicle ? hitVehicle.entity_id : null;
+          if (nextId !== app.movement.hoverVehicleId) {
+            app.movement.hoverVehicleId = nextId;
+            canvas.style.cursor = nextId !== null ? "pointer" : "default";
+            updateMovementSelected();
+            drawMovementCanvas();
+          }
+          return;
+        }
         const hit = markerAtCanvasPoint(event.clientX, event.clientY);
         const nextId = hit ? hit.key : null;
         if (nextId !== app.movement.hoverMarkerId) {
@@ -2520,6 +2477,15 @@
         }
       });
       canvas.addEventListener("mouseleave", () => {
+        if (isLivePayload(app.movement.payload)) {
+          if (app.movement.hoverVehicleId !== null && app.movement.hoverVehicleId !== undefined) {
+            app.movement.hoverVehicleId = null;
+            canvas.style.cursor = "default";
+            updateMovementSelected();
+            drawMovementCanvas();
+          }
+          return;
+        }
         if (app.movement.hoverMarkerId) {
           app.movement.hoverMarkerId = null;
           canvas.style.cursor = "default";
@@ -2529,6 +2495,19 @@
         }
       });
       canvas.addEventListener("click", (event) => {
+        if (isLivePayload(app.movement.payload)) {
+          const hitVehicle = liveVehicleAtCanvasPoint(event.clientX, event.clientY);
+          if (!hitVehicle) return;
+          const mv = app.movement;
+          mv.selectedActionKey = null;
+          mv.hoverActionKey = null;
+          mv.selectedVehicleId = mv.selectedVehicleId === hitVehicle.entity_id ? null : hitVehicle.entity_id;
+          updateLiveSelectionClasses();
+          updateLiveSelected(mv.payload);
+          updateLiveReadout(mv.payload);
+          drawMovementCanvas();
+          return;
+        }
         const hit = markerAtCanvasPoint(event.clientX, event.clientY);
         if (hit) selectMarker(hit.key, hit.marker);
       });
@@ -2551,7 +2530,6 @@
     renderActivity(update);
     renderLatency(update);
     handleMovementStatus(update.movement);
-    handleLiveReplayStatus(update.live_replay);
   }
 
   function summarizeEvent(event) {
@@ -2782,12 +2760,6 @@
     source.addEventListener("movement", (message) => {
       try { applyMovementEvent(JSON.parse(message.data)); } catch (error) { /* ignore malformed frame */ }
     });
-    source.addEventListener("live_replay", (message) => {
-      try { applyLiveReplayEvent(JSON.parse(message.data)); } catch (error) { /* ignore malformed frame */ }
-    });
-    source.addEventListener("live_positions", (message) => {
-      try { applyLivePositionsEvent(JSON.parse(message.data)); } catch (error) { /* ignore malformed frame */ }
-    });
     source.onopen = () => {
       app.streamLive = true;
       setConnection("live", "LIVE");
@@ -2836,7 +2808,6 @@
   }
   tickClock();
   updateFreshness();
-  initLiveReplayControls();
   initMovementControls();
   setInterval(tickClock, 250);
   setInterval(() => {
@@ -2845,7 +2816,6 @@
       syncEvents();
       if (!app.streamLive) syncState();
       ensureMovementPayload();
-      ensureLiveReplayPayload();
     }
   }, 2000);
   document.addEventListener("visibilitychange", () => {

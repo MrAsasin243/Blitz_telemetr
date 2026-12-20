@@ -1,14 +1,17 @@
 """Local live web dashboard for the watcher.
 
 Standard library only: a threaded ``http.server`` bound to localhost serves a
-self-contained HTML page and local JSON/SSE endpoints:
+self-contained HTML page and four JSON/SSE endpoints:
 
-- ``GET /api/state``: latest watcher/battle state;
+- ``GET /api/state``: latest watcher/battle state (no event history);
 - ``GET /api/events?after=SEQ&limit=N``: bounded normalized event history;
-- ``GET /api/movement?battle_id=ID``: post-battle replay movement payload;
-- ``GET /api/live-replay?battle_id=ID``: latest visibility-gated live tracks/actions;
+- ``GET /api/movement?battle_id=ID``: movement payload or status for a battle.
+  During a battle this is the visibility-gated live recording payload
+  (``kind="live_replay"``); after finalization it is the post-battle decoded
+  own-vehicle payload (``status="ready"``) or the decoder status;
 - ``GET /api/stream?after=SEQ``: Server-Sent Events (``state``, ``event``,
-  ``snapshot``, ``movement``, ``live_replay``, plus keepalive comments).
+  ``snapshot``, ``movement``, plus keepalive comments) for live consumers and
+  future graphs.
 
 The server is read-only and local; it never accepts writes or modifies client
 files. The ``LiveDashboard`` object is attached to a running ``Watcher`` and
@@ -34,9 +37,41 @@ from .util import iso_utc, utc_now
 MAX_EVENT_HISTORY = 2000
 MAX_SNAPSHOT_HISTORY = 600
 MAX_MOVEMENT_PAYLOADS = 4
-MAX_LIVE_REPLAY_PAYLOADS = 4
+MAX_POST_BATTLES = 32
 SUBSCRIBER_QUEUE_SIZE = 4096
 SSE_KEEPALIVE_SECONDS = 10.0
+
+LIVE_MOVEMENT_SOURCES = {"live_replay", "live_replay_disabled"}
+POST_MOVEMENT_SOURCES = {"post_battle_decode"}
+LIVE_MOVEMENT_STATUSES = {"waiting", "live", "stale", "unavailable_live"}
+POST_MOVEMENT_STATUSES = {"pending", "queued", "decoding", "ready", "unavailable"}
+
+
+def movement_status_kind(status: dict[str, Any]) -> str:
+    """Classify a movement status as ``live``, ``post``, ``idle`` or ``other``."""
+    source = status.get("source")
+    if source in LIVE_MOVEMENT_SOURCES:
+        return "live"
+    if source in POST_MOVEMENT_SOURCES:
+        return "post"
+    name = status.get("status")
+    if name == "idle":
+        return "idle"
+    if name in LIVE_MOVEMENT_STATUSES:
+        return "live"
+    if name in POST_MOVEMENT_STATUSES or name == "error":
+        return "post"
+    return "other"
+
+
+def movement_payload_kind(payload: dict[str, Any] | None) -> str:
+    if not isinstance(payload, dict):
+        return "other"
+    if payload.get("kind") == "live_replay":
+        return "live"
+    if payload.get("status") == "ready" and isinstance(payload.get("track"), dict):
+        return "post"
+    return "other"
 
 
 class DashboardHub:
@@ -53,7 +88,10 @@ class DashboardHub:
         self._events: deque[dict[str, Any]] = deque(maxlen=max(1, max_events))
         self._snapshots: deque[dict[str, Any]] = deque(maxlen=MAX_SNAPSHOT_HISTORY)
         self._movement_payloads: OrderedDict[str, dict[str, Any]] = OrderedDict()
-        self._live_replay_payloads: OrderedDict[str, dict[str, Any]] = OrderedDict()
+        # Battles for which a post-battle decode status has ever been
+        # published. A later live-capture publish for such a battle is a
+        # stale race and must be ignored entirely.
+        self._post_battles: OrderedDict[str, None] = OrderedDict()
         self._subscribers: list[queue.Queue[Any]] = []
         self._seq = 0
         self._closed = False
@@ -75,12 +113,6 @@ class DashboardHub:
                 "battle_id": None,
                 "status": "idle",
                 "reason": None,
-            },
-            "live_replay": {
-                "battle_id": None,
-                "status": "idle",
-                "reason": None,
-                "provenance": "unavailable",
             },
         }
 
@@ -129,65 +161,115 @@ class DashboardHub:
             self._broadcast_locked(("snapshot", snapshot))
             self._broadcast_locked(("state", self._state))
 
+    def _store_movement_payload_locked(
+        self, battle_id: str, payload: dict[str, Any], kind: str
+    ) -> None:
+        self._movement_payloads[battle_id] = {"payload": payload, "kind": kind}
+        self._movement_payloads.move_to_end(battle_id)
+        while len(self._movement_payloads) > MAX_MOVEMENT_PAYLOADS:
+            self._movement_payloads.popitem(last=False)
+
     def publish_movement(
         self,
         status: dict[str, Any],
         payload: dict[str, Any] | None = None,
     ) -> None:
-        """Publish a movement status change and optional ready payload."""
+        """Publish a movement status change and optional payload.
+
+        Live-capture statuses (``source="live_replay"``) and post-battle decode
+        statuses (``source="post_battle_decode"``) share one endpoint:
+
+        - a post-battle status for a battle evicts any cached live payload for
+          that battle, so ``queued``/``decoding``/``unavailable``/``ready``
+          never serve stale live coordinates;
+        - a post-battle publish for an older battle cannot replace the current
+          live-capture status of a newer battle (late worker race);
+        - a late live-capture publish for a battle already in post-battle
+          decoding/ready/unavailable is ignored.
+        """
         status_copy = dict(status)
+        kind = movement_status_kind(status_copy)
+        raw_battle_id = status_copy.get("battle_id")
+        battle_id = str(raw_battle_id) if raw_battle_id is not None else None
         with self._lock:
             if self._closed:
                 return
-            if payload is not None:
-                battle_id = payload.get("battle_id") or status_copy.get("battle_id")
-                if battle_id:
-                    self._movement_payloads[str(battle_id)] = payload
-                    self._movement_payloads.move_to_end(str(battle_id))
-                    while len(self._movement_payloads) > MAX_MOVEMENT_PAYLOADS:
-                        self._movement_payloads.popitem(last=False)
-            self._state = {
-                **self._state,
-                "movement": status_copy,
-                "server_time": iso_utc(utc_now()),
-            }
-            self._broadcast_locked(
-                ("movement", {"status": status_copy, "payload": payload})
+            current = dict(self._state.get("movement") or {})
+            current_kind = movement_status_kind(current)
+            raw_current_id = current.get("battle_id")
+            current_battle_id = (
+                str(raw_current_id) if raw_current_id is not None else None
             )
-
-    def publish_live_replay(
-        self,
-        status: dict[str, Any],
-        payload: dict[str, Any] | None = None,
-    ) -> None:
-        """Cache the latest visibility-gated live replay and notify clients."""
-        status_copy = dict(status)
-        with self._lock:
-            if self._closed:
+            if (
+                kind == "live"
+                and current_kind == "post"
+                and battle_id is not None
+                and battle_id == current_battle_id
+            ):
+                # A late live update must not overwrite post-battle decoding.
                 return
-            battle_id = status_copy.get("battle_id")
-            if payload is not None and battle_id:
-                self._live_replay_payloads[str(battle_id)] = payload
-                self._live_replay_payloads.move_to_end(str(battle_id))
-                while len(self._live_replay_payloads) > MAX_LIVE_REPLAY_PAYLOADS:
-                    self._live_replay_payloads.popitem(last=False)
-            self._state = {
-                **self._state,
-                "live_replay": status_copy,
-                "server_time": iso_utc(utc_now()),
-            }
-            # Keep large trajectory arrays out of SSE. Clients fetch the latest
-            # snapshot from /api/live-replay after this lightweight notification.
-            self._broadcast_locked(("live_replay", {"status": status_copy}))
-
-    def publish_live_positions(self, payload: dict[str, Any]) -> None:
-        """Broadcast only the newest visibility-gated vehicle positions."""
-        if not payload or not payload.get("battle_id"):
-            return
-        with self._lock:
-            if self._closed:
-                return
-            self._broadcast_locked(("live_positions", payload))
+            accept_current = not (
+                kind == "post"
+                and current_kind == "live"
+                and battle_id is not None
+                and current_battle_id is not None
+                and battle_id != current_battle_id
+            )
+            frame_payload = payload
+            if battle_id is not None:
+                existing = self._movement_payloads.get(battle_id)
+                existing_kind = existing.get("kind") if existing else None
+                if kind == "post":
+                    self._post_battles[battle_id] = None
+                    self._post_battles.move_to_end(battle_id)
+                    while len(self._post_battles) > MAX_POST_BATTLES:
+                        self._post_battles.popitem(last=False)
+                    if existing_kind == "live":
+                        # A post-battle status always evicts a live payload
+                        # cached for the same battle.
+                        self._movement_payloads.pop(battle_id, None)
+                    if payload is not None:
+                        self._store_movement_payload_locked(
+                            battle_id, payload, movement_payload_kind(payload)
+                        )
+                    elif status_copy.get("status") in ("unavailable", "error"):
+                        # Terminal post-battle failure: do not keep an older
+                        # payload addressable for this battle.
+                        self._movement_payloads.pop(battle_id, None)
+                elif kind == "live":
+                    if (
+                        existing_kind == "post"
+                        or battle_id in self._post_battles
+                    ):
+                        # Never publish or cache a late live update for a
+                        # battle already in the post-battle phase.
+                        return
+                    if (
+                        status_copy.get("status") == "waiting"
+                        or status_copy.get("live_coordinates") != "available"
+                    ):
+                        # Waiting / error / header-only states never carry a
+                        # live payload; invalidate any cached snapshot and
+                        # ignore even a caller-supplied payload.
+                        frame_payload = None
+                        self._movement_payloads.pop(battle_id, None)
+                    elif payload is not None:
+                        self._store_movement_payload_locked(
+                            battle_id, payload, "live"
+                        )
+                elif payload is not None:
+                    self._store_movement_payload_locked(
+                        battle_id, payload, movement_payload_kind(payload)
+                    )
+            if accept_current:
+                self._state = {
+                    **self._state,
+                    "movement": status_copy,
+                    "server_time": iso_utc(utc_now()),
+                }
+            self._broadcast_locked(
+                ("movement", {"status": status_copy, "payload": frame_payload})
+            )
 
     # ------------------------------------------------------------------- read
     @property
@@ -226,46 +308,39 @@ class DashboardHub:
     def get_movement(self, *, battle_id: str | None = None) -> dict[str, Any]:
         with self._lock:
             status = dict(self._state.get("movement") or {})
+            raw_current_id = status.get("battle_id")
+            current_battle_id = (
+                str(raw_current_id) if raw_current_id is not None else None
+            )
+            current_kind = movement_status_kind(status)
             if battle_id is None:
                 battle_id = status.get("battle_id")
             if battle_id is not None:
-                payload = self._movement_payloads.get(str(battle_id))
-                if payload is not None:
-                    return payload
-            if (
-                battle_id is not None
-                and status.get("battle_id") == battle_id
-                and status.get("status") not in (None, "idle")
-            ):
-                return dict(status)
+                key = str(battle_id)
+                entry = self._movement_payloads.get(key)
+                if entry is not None:
+                    stale_live = (
+                        key == current_battle_id
+                        and current_kind == "post"
+                        and entry.get("kind") == "live"
+                    )
+                    if not stale_live:
+                        return entry["payload"]
+                if key == current_battle_id and status.get("status") not in (
+                    None,
+                    "idle",
+                ):
+                    return status
+                return {
+                    "battle_id": battle_id,
+                    "status": "unavailable",
+                    "reason": "для этого боя в дашборде нет данных о движении",
+                    "provenance": "unavailable",
+                }
             return {
-                "battle_id": battle_id,
-                "status": "idle" if battle_id is None else "unavailable",
-                "reason": None
-                if battle_id is None
-                else "для этого боя в дашборде нет данных о движении",
-                "provenance": "unavailable",
-            }
-
-    def get_live_replay(self, *, battle_id: str | None = None) -> dict[str, Any]:
-        with self._lock:
-            status = dict(self._state.get("live_replay") or {})
-            if battle_id is None:
-                battle_id = status.get("battle_id")
-            if battle_id is not None:
-                payload = self._live_replay_payloads.get(str(battle_id))
-                if payload is not None:
-                    return payload
-            if (
-                battle_id is not None
-                and status.get("battle_id") == battle_id
-                and status.get("status") not in (None, "idle")
-            ):
-                return status
-            return {
-                "battle_id": battle_id,
-                "status": "idle" if battle_id is None else "unavailable",
-                "reason": None if battle_id is None else "для этого боя нет live-данных реплея",
+                "battle_id": None,
+                "status": "idle",
+                "reason": None,
                 "provenance": "unavailable",
             }
 
@@ -428,11 +503,6 @@ class _DashboardHandler(BaseHTTPRequestHandler):
             battle_id = values[0] if values else None
             self._send_json(200, hub.get_movement(battle_id=battle_id))
             return
-        if path == "/api/live-replay":
-            values = query.get("battle_id")
-            battle_id = values[0] if values else None
-            self._send_json(200, hub.get_live_replay(battle_id=battle_id))
-            return
         if path == "/api/stream":
             self._stream_sse(query)
             return
@@ -489,7 +559,7 @@ class _DashboardHandler(BaseHTTPRequestHandler):
                 kind, payload = item
                 if kind == "event":
                     self._write_sse("event", payload, event_id=payload.get("seq"))
-                elif kind in ("state", "snapshot", "movement", "live_replay", "live_positions"):
+                elif kind in ("state", "snapshot", "movement"):
                     self._write_sse(kind, payload)
                 last_keepalive = time.monotonic()
             try:
@@ -630,14 +700,6 @@ class LiveDashboard:
         self, status: dict[str, Any], payload: dict[str, Any] | None = None
     ) -> None:
         self.hub.publish_movement(status, payload)
-
-    def publish_live_replay(
-        self, status: dict[str, Any], payload: dict[str, Any] | None = None
-    ) -> None:
-        self.hub.publish_live_replay(status, payload)
-
-    def publish_live_positions(self, payload: dict[str, Any]) -> None:
-        self.hub.publish_live_positions(payload)
 
     def __enter__(self) -> "LiveDashboard":
         self.start()
