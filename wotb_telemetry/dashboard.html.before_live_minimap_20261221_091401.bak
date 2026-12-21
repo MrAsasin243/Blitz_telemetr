@@ -1,0 +1,3151 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WoT Blitz — Live Telemetry</title>
+<style>
+  :root {
+    --bg: #0a0f1d;
+    --bg-soft: #0f1629;
+    --panel: #121b31;
+    --panel-2: #17223c;
+    --border: #253454;
+    --border-soft: #1b2742;
+    --text: #e8eefb;
+    --muted: #8b99b8;
+    --faint: #64718f;
+    --cyan: #4cc9f0;
+    --green: #3ddc97;
+    --amber: #ffb703;
+    --red: #ff5d73;
+    --purple: #b28dff;
+    --mono: "Cascadia Mono", "Consolas", "SFMono-Regular", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(1200px 600px at 85% -10%, #152347 0%, transparent 60%), var(--bg);
+    color: var(--text);
+    font: 14px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif;
+    min-height: 100vh;
+  }
+  a { color: var(--cyan); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code { font-family: var(--mono); color: #bcd7ff; }
+
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border-soft);
+    background: rgba(10, 15, 29, 0.86);
+    backdrop-filter: blur(8px);
+    position: sticky; top: 0; z-index: 20;
+  }
+  .brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .brand-mark {
+    width: 38px; height: 38px; border-radius: 10px;
+    display: grid; place-items: center; flex: 0 0 auto;
+    background: linear-gradient(145deg, #1e5bff, #22b8cf);
+    color: #fff; font-weight: 800; font-size: 13px; letter-spacing: 0.5px;
+    box-shadow: 0 0 22px rgba(76, 201, 240, 0.22);
+  }
+  h1 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: 0.1px; white-space: nowrap; }
+  h1 span { color: var(--cyan); font-weight: 450; }
+  .subline {
+    margin-top: 2px; color: var(--faint); font-size: 12px;
+    font-family: var(--mono); max-width: 70vw;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .top-right { display: flex; align-items: center; gap: 14px; flex: 0 0 auto; }
+  .clock { font-family: var(--mono); color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 5px 11px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--panel);
+    font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--muted);
+  }
+  .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+  .pill.live { color: var(--green); border-color: rgba(61, 220, 151, 0.35); }
+  .pill.live .dot { background: var(--green); box-shadow: 0 0 8px rgba(61, 220, 151, 0.8); animation: pulse 1.6s infinite; }
+  .pill.retry { color: var(--amber); border-color: rgba(255, 183, 3, 0.35); }
+  .pill.retry .dot { background: var(--amber); }
+  .pill.error { color: var(--red); border-color: rgba(255, 93, 115, 0.35); }
+  .pill.error .dot { background: var(--red); }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+  main { max-width: 1500px; margin: 0 auto; padding: 20px 24px 28px; }
+
+  .grid-top { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr); gap: 16px; }
+  .side-stack { display: flex; flex-direction: column; gap: 16px; }
+
+  .panel {
+    background: linear-gradient(180deg, rgba(23, 34, 60, 0.92), rgba(18, 27, 49, 0.92));
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px 18px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+  }
+  .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+  .eyebrow {
+    color: var(--cyan); font-size: 11px; font-weight: 700; letter-spacing: 0.11em;
+    text-transform: uppercase; margin-bottom: 4px;
+  }
+  .panel h2 { margin: 0; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+  .badges { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .phase-badge, .phase-mini {
+    display: inline-flex; align-items: center; border-radius: 999px;
+    font-family: var(--mono); font-size: 11px; font-weight: 600;
+    padding: 4px 10px; border: 1px solid var(--border); background: var(--bg-soft); color: var(--muted);
+    white-space: nowrap;
+  }
+  .phase-created, .phase-loading, .phase-loaded { color: var(--cyan); border-color: rgba(76, 201, 240, 0.35); }
+  .phase-loaded { color: var(--green); border-color: rgba(61, 220, 151, 0.35); }
+  .phase-leaving, .phase-ending, .phase-unloading { color: var(--amber); border-color: rgba(255, 183, 3, 0.35); }
+  .phase-unloaded { color: var(--muted); }
+  .phase-idle { color: var(--faint); }
+  .status-chip {
+    display: inline-flex; align-items: center; border-radius: 999px;
+    font-size: 11px; padding: 4px 10px; color: var(--muted);
+    border: 1px solid var(--border-soft); background: var(--bg-soft); white-space: nowrap;
+  }
+  .status-chip.active { color: var(--green); border-color: rgba(61, 220, 151, 0.3); }
+  .empty { color: var(--muted); padding: 18px 4px 6px; font-size: 13px; }
+  .muted { color: var(--muted); }
+  .faint { color: var(--faint); }
+
+  .field-grid {
+    margin-top: 14px;
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px;
+  }
+  .field {
+    background: rgba(10, 15, 29, 0.48);
+    border: 1px solid var(--border-soft);
+    border-radius: 10px; padding: 9px 11px; min-width: 0;
+  }
+  .field-label { color: var(--faint); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 3px; }
+  .field-value { font-family: var(--mono); font-size: 13px; color: var(--text); overflow-wrap: anywhere; }
+  .field-value.unknown { color: var(--faint); font-style: italic; font-family: inherit; }
+  .field-value.derived { color: #cfe5ff; }
+
+  .modules-block { margin-top: 13px; }
+  .modules-head { color: var(--faint); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    font-family: var(--mono); font-size: 11px; padding: 3px 8px; border-radius: 6px;
+    background: rgba(255, 93, 115, 0.08); border: 1px solid rgba(255, 93, 115, 0.25); color: #ffc0c9;
+  }
+  .chip.destroyed { background: rgba(255, 183, 3, 0.08); border-color: rgba(255, 183, 3, 0.28); color: #ffe0a3; }
+
+  .metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .metric {
+    background: rgba(10, 15, 29, 0.42); border: 1px solid var(--border-soft);
+    border-radius: 10px; padding: 9px 8px; text-align: center; min-width: 0;
+  }
+  .metric-value { font-family: var(--mono); font-size: 18px; font-weight: 650; color: var(--text); white-space: nowrap; }
+  .metric-value.good { color: var(--green); }
+  .metric-value.warn { color: var(--amber); }
+  .metric-value.bad { color: var(--red); }
+  .metric-label { color: var(--faint); font-size: 10.5px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .events-panel { margin-top: 16px; padding-bottom: 10px; }
+  .events-meta { color: var(--muted); font-size: 12px; white-space: nowrap; padding-top: 4px; }
+  .events-meta #events-freshness { color: var(--text); }
+  .table-wrap { margin-top: 12px; overflow: auto; max-height: 58vh; border: 1px solid var(--border-soft); border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; }
+  thead th {
+    position: sticky; top: 0; z-index: 2; text-align: left;
+    background: #131d35; color: var(--faint); font-size: 11px; font-weight: 600;
+    letter-spacing: 0.05em; text-transform: uppercase;
+    padding: 9px 12px; border-bottom: 1px solid var(--border);
+  }
+  th.num, td.num { text-align: right; }
+  tbody td { padding: 8px 12px; border-bottom: 1px solid var(--border-soft); vertical-align: top; }
+  tr.event-row { cursor: pointer; transition: background 0.12s ease; }
+  tr.event-row:hover { background: rgba(76, 201, 240, 0.06); }
+  tr.event-row.open { background: rgba(76, 201, 240, 0.09); }
+  @keyframes row-enter { from { background: rgba(76, 201, 240, 0.18); } to { background: transparent; } }
+  tr.event-row.new-row td { animation: row-enter 1.2s ease-out; }
+  .time-cell { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .event-badge {
+    display: inline-block; font-family: var(--mono); font-size: 11.5px; font-weight: 600;
+    padding: 2px 7px; border-radius: 6px; white-space: nowrap;
+    background: rgba(139, 153, 184, 0.12); color: #c9d5ee; border: 1px solid rgba(139, 153, 184, 0.2);
+  }
+  .event-badge[data-event="battle_created"],
+  .event-badge[data-event="battle_started"],
+  .event-badge[data-event="battle_state"],
+  .event-badge[data-event="game_mode"] { background: rgba(76, 201, 240, 0.1); color: #9fe4fb; border-color: rgba(76, 201, 240, 0.25); }
+  .event-badge[data-event="module_damaged"] { background: rgba(255, 93, 115, 0.11); color: #ffb3bf; border-color: rgba(255, 93, 115, 0.28); }
+  .event-badge[data-event="module_destroyed"] { background: rgba(255, 183, 3, 0.12); color: #ffdb8a; border-color: rgba(255, 183, 3, 0.3); }
+  .event-badge[data-event="replay_recording_started"],
+  .event-badge[data-event="replay_recording_stopped"] { background: rgba(178, 141, 255, 0.12); color: #d7c4ff; border-color: rgba(178, 141, 255, 0.3); }
+  .event-badge[data-event="self_vehicle_left_world"],
+  .event-badge[data-event="vehicle_left_world"] { background: rgba(255, 183, 3, 0.1); color: #ffe0a3; border-color: rgba(255, 183, 3, 0.25); }
+  .details-cell { color: #cad6ee; overflow-wrap: anywhere; }
+  .phase-mini { padding: 2px 7px; font-size: 10.5px; }
+  .delay-cell { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .delay-cell.slow { color: var(--amber); }
+  .delay-cell.very-slow { color: var(--red); }
+  tr.event-detail td { padding: 0 12px 12px; border-bottom: 1px solid var(--border-soft); background: rgba(8, 12, 24, 0.55); }
+  tr.event-detail pre {
+    margin: 0; padding: 10px 12px; max-height: 260px; overflow: auto;
+    background: #080d1a; border: 1px solid var(--border-soft); border-radius: 8px;
+    font: 11.5px/1.5 var(--mono); color: #bfd3f7; white-space: pre-wrap; word-break: break-word;
+  }
+
+  .movement-panel { margin-top: 16px; }
+
+  .live-replay-panel { margin-top: 16px; }
+  .lr-layout { margin-top: 14px; display: grid; grid-template-columns: minmax(280px, 1.15fr) minmax(300px, .85fr); gap: 18px; align-items: start; }
+  .lr-map-wrap { position: relative; width: 100%; aspect-ratio: 1 / 1; min-width: 0; max-height: 680px; background: #080f1c; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  #lr-canvas { display: block; width: 100%; height: 100%; }
+  .lr-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; background: rgba(8, 12, 24, .72); }
+  .lr-overlay[hidden] { display: none; }
+  .lr-overlay-title { font-weight: 650; margin-bottom: 6px; }
+  .lr-overlay-text { max-width: 340px; color: var(--muted); font-size: 12.5px; white-space: pre-line; }
+  .lr-side { min-width: 0; }
+  .lr-status { color: var(--muted); font-size: 12.5px; margin-bottom: 10px; }
+  .lr-toolbar { display: flex; align-items: center; gap: 10px; margin: 10px 0; flex-wrap: wrap; color: var(--muted); font-size: 12px; }
+  .lr-toolbar select { min-width: 210px; max-width: 100%; padding: 7px 9px; color: var(--text); background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; font: inherit; }
+  .lr-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .lr-stat { min-width: 0; padding: 8px 10px; border: 1px solid var(--border-soft); border-radius: 9px; background: rgba(10, 15, 29, .45); }
+  .lr-stat-label { color: var(--faint); font-size: 10px; text-transform: uppercase; letter-spacing: .05em; }
+  .lr-stat-value { font: 12px var(--mono); overflow-wrap: anywhere; margin-top: 2px; }
+  .lr-legend { display: flex; flex-wrap: wrap; gap: 10px 14px; margin: 11px 0; color: var(--muted); font-size: 11px; }
+  .lr-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+  .lr-legend-line { width: 17px; height: 3px; border-radius: 2px; display: inline-block; }
+  .lr-actions-wrap { margin-top: 13px; }
+  .lr-actions-head { color: var(--faint); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+  .lr-actions { max-height: 360px; overflow: auto; border: 1px solid var(--border-soft); border-radius: 10px; background: rgba(8, 12, 24, .42); }
+  .lr-action { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 8px; padding: 7px 9px; border-bottom: 1px solid var(--border-soft); font-size: 11.5px; line-height: 1.35; }
+  .lr-action:last-child { border-bottom: 0; }
+  .lr-action-time { color: var(--faint); font: 11px var(--mono); white-space: nowrap; }
+  .lr-action-text { color: #cbd7ed; overflow-wrap: anywhere; }
+  .lr-action-type { color: var(--cyan); font-weight: 650; }
+  .lr-action-type.damage { color: var(--amber); }
+  .lr-action-type.kill { color: var(--red); }
+  .lr-action-type.hit { color: var(--green); }
+  .lr-footnote { margin-top: 10px; color: var(--faint); font-size: 11.5px; line-height: 1.45; }
+  .lr-live-badge { color: var(--green); border-color: rgba(61, 220, 151, .35); }
+  @media (max-width: 1080px) { .lr-layout { grid-template-columns: 1fr; } .lr-map-wrap { max-width: 620px; margin: 0 auto; } }
+
+  .mv-status-ready { color: var(--green); border-color: rgba(61, 220, 151, 0.35); }
+  .mv-status-queued, .mv-status-decoding, .mv-status-pending { color: var(--amber); border-color: rgba(255, 183, 3, 0.35); }
+  .mv-status-error { color: var(--red); border-color: rgba(255, 93, 115, 0.35); }
+  .mv-layout {
+    margin-top: 14px; display: grid;
+    grid-template-columns: minmax(250px, 430px) minmax(0, 1fr); gap: 18px; align-items: start;
+  }
+  .mv-square-wrap { display: flex; justify-content: center; min-width: 0; }
+  .mv-square {
+    position: relative; width: 100%; max-width: 430px; aspect-ratio: 1 / 1;
+    background: #0a1020; border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+  }
+  #mv-canvas { display: block; width: 100%; height: 100%; }
+
+  #mv-minimap-frame {
+    position: absolute; inset: 0; z-index: 1;
+    width: 100%; height: 100%; border: 0; display: block;
+    background: #101316;
+  }
+  #mv-minimap-frame[hidden] { display: none; }
+  #mv-minimap-status {
+    position: absolute; z-index: 4; left: 8px; right: 8px; bottom: 8px;
+    padding: 6px 9px; border: 1px solid rgba(160,175,190,.25);
+    border-radius: 6px; background: rgba(8,12,16,.88);
+    color: #cbd1d5; font-size: 11px; line-height: 1.4;
+    pointer-events: none; text-align: center;
+  }
+  #mv-minimap-status[hidden] { display: none; }
+  #mv-overlay { z-index: 3; pointer-events: none; }
+  .mv-overlay {
+    position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; text-align: center; padding: 24px;
+    background: rgba(8, 12, 24, 0.66);
+  }
+  .mv-overlay[hidden] { display: none; }
+  .mv-overlay-title { font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+  .mv-overlay-text { color: var(--muted); font-size: 12.5px; max-width: 310px; white-space: pre-line; line-height: 1.5; }
+  .mv-side { min-width: 0; }
+  .mv-status-text { color: var(--muted); font-size: 12.5px; margin-bottom: 10px; line-height: 1.45; }
+  .mv-info-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .mv-info {
+    background: rgba(10, 15, 29, 0.48); border: 1px solid var(--border-soft);
+    border-radius: 10px; padding: 8px 10px; min-width: 0;
+  }
+  .mv-info-label { color: var(--faint); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 2px; }
+  .mv-info-value { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+  .mv-controls { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+  .mv-controls[hidden], .mv-filters[hidden], .mv-legend[hidden], .mv-event-list-wrap[hidden] { display: none; }
+  .mv-btn {
+    background: rgba(76, 201, 240, 0.12); border: 1px solid rgba(76, 201, 240, 0.35);
+    color: #c9f0ff; border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 12px; cursor: pointer;
+  }
+  .mv-btn:hover { background: rgba(76, 201, 240, 0.2); }
+  #mv-slider { flex: 1 1 150px; min-width: 110px; accent-color: #4cc9f0; }
+  .mv-frame { font-family: var(--mono); font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .mv-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 12px; }
+  .mv-filters-label { color: var(--faint); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .mv-filter {
+    font: inherit; font-size: 11px; padding: 4px 9px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--bg-soft); color: var(--faint); cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .mv-filter::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: 0.7; }
+  .mv-filter.on { color: var(--text); }
+  .mv-filter[data-category="battle"].on { color: #9df3d0; border-color: rgba(61, 220, 151, 0.45); background: rgba(61, 220, 151, 0.1); }
+  .mv-filter[data-category="self"].on { color: #ffe0a3; border-color: rgba(255, 183, 3, 0.45); background: rgba(255, 183, 3, 0.1); }
+  .mv-filter[data-category="log"].on { color: #d7c4ff; border-color: rgba(178, 141, 255, 0.45); background: rgba(178, 141, 255, 0.1); }
+  .mv-filter[data-category="other"].on { color: #cad6ee; border-color: rgba(139, 153, 184, 0.45); background: rgba(139, 153, 184, 0.1); }
+  .mv-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; color: var(--faint); font-size: 11px; }
+  .mv-legend-item { display: inline-flex; align-items: center; gap: 5px; }
+  .mv-legend-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .mv-legend-dot.start { background: #3ddc97; }
+  .mv-legend-dot.end { background: #ff5d73; border-radius: 2px; }
+  .mv-legend-dot.vehicle { background: #ffffff; box-shadow: 0 0 0 2px #4cc9f0; }
+  .mv-selected {
+    margin-top: 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border-soft);
+    background: rgba(10, 15, 29, 0.48); font-size: 12px; color: #cad6ee; min-height: 38px;
+    white-space: pre-line; overflow-wrap: anywhere; line-height: 1.45;
+  }
+  .mv-event-list-wrap { margin-top: 10px; }
+  .mv-event-list-head { color: var(--faint); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+  .mv-event-list {
+    max-height: 190px; overflow: auto; border: 1px solid var(--border-soft);
+    border-radius: 10px; background: rgba(8, 12, 24, 0.4);
+  }
+  .mv-event-item {
+    display: flex; gap: 8px; width: 100%; text-align: left; align-items: baseline;
+    padding: 5px 9px; background: transparent; border: 0; border-bottom: 1px solid var(--border-soft);
+    color: #cad6ee; font: 11.5px/1.35 var(--mono); cursor: pointer;
+  }
+  .mv-event-item:last-child { border-bottom: 0; }
+  .mv-event-item:hover, .mv-event-item.selected { background: rgba(76, 201, 240, 0.09); }
+  .mv-event-dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; margin-top: 4px; }
+  .mv-event-dot.cat-battle { background: #3ddc97; }
+  .mv-event-dot.cat-self { background: #ffb703; }
+  .mv-event-dot.cat-log { background: #b28dff; }
+  .mv-event-dot.cat-other { background: #8b99b8; }
+  .mv-event-time { color: var(--muted); white-space: nowrap; flex: 0 0 auto; }
+  .mv-event-label { color: var(--muted); overflow-wrap: anywhere; }
+  .mv-footnote { margin-top: 10px; color: var(--faint); font-size: 11.5px; line-height: 1.45; }
+
+  footer {
+    display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    margin-top: 14px; color: var(--faint); font-size: 11.5px; padding: 0 4px;
+  }
+  .api-links { white-space: nowrap; }
+
+  @media (max-width: 1080px) {
+    .grid-top { grid-template-columns: 1fr; }
+    .field-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .mv-layout { grid-template-columns: 1fr; }
+    .mv-square { max-width: 440px; margin: 0 auto; }
+  }
+  @media (max-width: 640px) {
+    main { padding: 14px 12px 22px; }
+    .topbar { padding: 12px 14px; }
+    .clock { display: none; }
+    h1 { font-size: 15px; }
+    .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .mv-info-grid { grid-template-columns: 1fr; }
+    .events-meta { display: none; }
+  }
+
+  /* Neutral graphite theme. The grayscale filter also catches legacy hard-coded accents. */
+  :root {
+    --bg: #111315;
+    --bg-soft: #191c1f;
+    --panel: #202327;
+    --panel-2: #292d32;
+    --border: #3a3f45;
+    --border-soft: #2c3136;
+    --text: #e4e6e9;
+    --muted: #a7adb5;
+    --faint: #7d858e;
+    --cyan: #c2c7ce;
+    --green: #b7bdc4;
+    --amber: #c1c3c6;
+    --red: #b6b9bd;
+    --purple: #aeb4bb;
+  }
+  html { filter: grayscale(1); }
+  body {
+    background: linear-gradient(180deg, #1a1d20 0%, #111315 70%);
+  }
+  .topbar { background: rgba(17, 19, 21, .94); }
+  .brand-mark {
+    background: linear-gradient(145deg, #555b62, #34393f);
+    box-shadow: none;
+    border: 1px solid #656c74;
+  }
+  .panel {
+    background: linear-gradient(180deg, rgba(39, 43, 48, .98), rgba(29, 32, 36, .98));
+    box-shadow: 0 8px 22px rgba(0, 0, 0, .22);
+  }
+  .field, .metric, .mv-info, .lr-stat { background: rgba(13, 15, 17, .42); }
+  .table-wrap, .lr-actions, .mv-event-list { background: rgba(12, 14, 16, .52); }
+  .lr-map-wrap, .mv-square { background: #15181b; }
+  .lr-action-text { color: #d0d4d9; }
+  .lr-action-type, .lr-action-type.damage, .lr-action-type.kill, .lr-action-type.hit { color: #c5cad0; }
+  .lr-live-badge, .mv-status-ready, .status-chip.active { color: #d0d4d9; border-color: #697078; }
+  .mv-filter.on, .mv-filter[data-category].on { color: #d4d8dd; border-color: #626970; background: rgba(185, 192, 199, .10); }
+  .event-badge, .phase-badge, .status-chip { filter: grayscale(1); }
+  #lr-marker-canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+</style>
+<style id="lr-map-zoom-styles">
+  #lr-map-wrap {
+    position: relative;
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+  }
+  #lr-map-wrap.is-panning { cursor: grabbing; }
+  .lr-map-controls {
+    position: absolute;
+    z-index: 20;
+    top: 10px;
+    right: 10px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px;
+    border: 1px solid rgba(145, 153, 163, .32);
+    border-radius: 8px;
+    background: rgba(18, 21, 24, .88);
+    box-shadow: 0 3px 12px rgba(0, 0, 0, .28);
+    color: #d7dbe0;
+    font: 11px/1.2 Segoe UI, sans-serif;
+    pointer-events: auto;
+  }
+  .lr-map-controls button {
+    min-width: 29px;
+    height: 28px;
+    padding: 0 8px;
+    border: 1px solid #525960;
+    border-radius: 5px;
+    background: #292e33;
+    color: #e2e5e9;
+    font: 600 15px/1 Segoe UI, sans-serif;
+    cursor: pointer;
+  }
+  .lr-map-controls button:hover { background: #373d44; border-color: #7a838d; }
+  .lr-map-controls button:active { background: #202429; }
+  .lr-map-controls button:focus-visible { outline: 2px solid #aeb6bf; outline-offset: 2px; }
+  #lr-zoom-level { min-width: 56px; text-align: center; color: #b7bec7; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">BT</div>
+    <div>
+      <h1>WoT Blitz <span>Live Telemetry</span></h1>
+      <div class="subline" id="run-line">загрузка…</div>
+    </div>
+  </div>
+  <div class="top-right">
+    <div class="clock" id="clock">--:--:--</div>
+    <div class="pill" id="connection-pill"><span class="dot"></span><span id="connection-text">Подключение…</span></div>
+  </div>
+</header>
+
+<main>
+  <section class="grid-top">
+    <article class="panel battle-panel">
+      <div class="panel-head">
+        <div>
+          <div class="eyebrow" id="battle-eyebrow">Активный бой</div>
+          <h2 id="battle-title">Ожидание боя…</h2>
+        </div>
+        <div class="badges">
+          <span class="phase-badge phase-idle" id="phase-badge">idle</span>
+          <span class="status-chip" id="battle-status" hidden></span>
+        </div>
+      </div>
+      <div id="battle-empty" class="empty">Watcher ждёт начала боя. Запустите игру и войдите в бой — данные появятся здесь автоматически.</div>
+      <div id="battle-content" hidden>
+        <div class="field-grid">
+          <div class="field"><div class="field-label">Режим</div><div class="field-value" id="f-mode">unknown</div></div>
+          <div class="field"><div class="field-label">Карта</div><div class="field-value" id="f-map">unknown</div></div>
+          <div class="field"><div class="field-label">Фаза</div><div class="field-value derived" id="f-phase">unknown</div></div>
+          <div class="field"><div class="field-label">Время (derived)</div><div class="field-value derived" id="f-elapsed">unknown</div></div>
+          <div class="field"><div class="field-label">Entity ID игрока</div><div class="field-value" id="f-self_vehicle_id">unknown</div></div>
+          <div class="field"><div class="field-label">Команда</div><div class="field-value" id="f-team_id">unknown</div></div>
+          <div class="field"><div class="field-label">Observer mode</div><div class="field-value" id="f-observer_mode">unknown</div></div>
+          <div class="field"><div class="field-label">Запись реплея</div><div class="field-value" id="f-recording_active">unknown</div></div>
+          <div class="field"><div class="field-label">Игрок покинул мир</div><div class="field-value" id="f-self_left_world">unknown</div></div>
+        </div>
+        <div class="modules-block" id="modules-block" hidden>
+          <div class="modules-head">Модули <span class="muted">· атрибуция unknown</span></div>
+          <div class="chips" id="modules-list"></div>
+        </div>
+      </div>
+    </article>
+
+    <div class="side-stack">
+      <article class="panel">
+        <div class="eyebrow">Активность</div>
+        <div class="metric-grid">
+          <div class="metric"><div class="metric-value" id="m-raw">—</div><div class="metric-label">строк лога</div></div>
+          <div class="metric"><div class="metric-value" id="m-events">—</div><div class="metric-label">событий</div></div>
+          <div class="metric"><div class="metric-value" id="m-snapshots">—</div><div class="metric-label">снимков</div></div>
+          <div class="metric"><div class="metric-value" id="m-process">—</div><div class="metric-label">процесс игры</div></div>
+        </div>
+      </article>
+      <article class="panel">
+        <div class="eyebrow">Задержка приёма</div>
+        <div class="metric-grid">
+          <div class="metric"><div class="metric-value" id="lat-last">—</div><div class="metric-label">последняя</div></div>
+          <div class="metric"><div class="metric-value" id="lat-median">—</div><div class="metric-label">медиана</div></div>
+          <div class="metric"><div class="metric-value" id="lat-p95">—</div><div class="metric-label">p95</div></div>
+          <div class="metric"><div class="metric-value" id="lat-max">—</div><div class="metric-label">максимум</div></div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+
+  <section class="panel live-replay-panel" id="live-replay-panel">
+    <div class="panel-head">
+      <div>
+        <div class="eyebrow">Live replay</div>
+        <h2>Траектории танков и история боевых действий</h2>
+      </div>
+      <div class="badges">
+        <span class="phase-badge" id="lr-status-badge">Ожидание</span>
+        <span class="status-chip" id="lr-provenance">provenance: unavailable</span>
+      </div>
+    </div>
+    <div class="lr-layout">
+      <div class="lr-map-wrap" id="lr-map-wrap">
+        <canvas id="lr-canvas" width="720" height="720" aria-label="Live trajectories of visible tanks in X/Z coordinates"></canvas>
+        <canvas id="lr-marker-canvas" width="720" height="720" aria-hidden="true"></canvas>
+        <div class="lr-map-controls" id="lr-map-controls" role="group" aria-label="Управление масштабом карты">
+          <button type="button" id="lr-zoom-out" title="Отдалить" aria-label="Отдалить">−</button>
+          <span id="lr-zoom-level" aria-live="polite">—</span>
+          <button type="button" id="lr-zoom-in" title="Приблизить" aria-label="Приблизить">+</button>
+          <button type="button" id="lr-zoom-reset" title="Сбросить масштаб и центр" aria-label="Сбросить масштаб">Сброс</button>
+        </div>
+        <div class="lr-overlay" id="lr-overlay">
+          <div class="lr-overlay-title" id="lr-overlay-title">Ожидание записи реплея</div>
+          <div class="lr-overlay-text" id="lr-overlay-text">После начала записи боя появятся наблюдаемые координаты машин. Противники отображаются только в подтверждённой видимости.</div>
+        </div>
+      </div>
+      <div class="lr-side">
+        <div class="lr-status" id="lr-status-text">Ожидание активного data.replay.</div>
+        <div class="lr-toolbar">
+          <label for="lr-tank-select">Отображать:</label>
+          <select id="lr-tank-select" aria-label="Выбор траектории танка">
+            <option value="all">Все видимые танки</option>
+          </select>
+        </div>
+        <div class="lr-stats">
+          <div class="lr-stat"><div class="lr-stat-label">Машин с треком</div><div class="lr-stat-value" id="lr-vehicles">—</div></div>
+          <div class="lr-stat"><div class="lr-stat-label">Кадров координат</div><div class="lr-stat-value" id="lr-points">—</div></div>
+          <div class="lr-stat"><div class="lr-stat-label">Пакетов записи</div><div class="lr-stat-value" id="lr-packets">—</div></div>
+          <div class="lr-stat"><div class="lr-stat-label">Боевых событий</div><div class="lr-stat-value" id="lr-action-total">—</div></div>
+        </div>
+        <div class="lr-legend">
+          <span class="lr-legend-item"><span class="lr-legend-line" style="background:#4cc9f0"></span>игрок</span>
+          <span class="lr-legend-item"><span class="lr-legend-line" style="background:#3ddc97"></span>союзники</span>
+          <span class="lr-legend-item"><span class="lr-legend-line" style="background:#ff687e"></span>видимые противники</span>
+        </div>
+        <div class="lr-actions-wrap">
+          <div class="lr-actions-head">История боевых действий <span class="muted" id="lr-action-count"></span></div>
+          <div class="lr-actions" id="lr-actions"><div class="empty">События появятся после получения пакетов реплея.</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="lr-footnote" id="lr-footnote">Источник: активный data.replay. Позиции строятся только по фактическим кадрам без интерполяции. Траектории противников разделяются на сегменты при потере видимости; скрытые координаты не публикуются.</div>
+  </section>
+
+  <section class="panel movement-panel" id="movement-panel">
+    <div class="panel-head">
+      <div>
+        <div class="eyebrow">Движение и события боя</div>
+        <h2>Трек машины игрока в квадрате X/Z</h2>
+      </div>
+      <div class="badges">
+        <span class="phase-badge" id="mv-status-badge">idle</span>
+        <span class="status-chip" id="mv-provenance">provenance: unavailable</span>
+      </div>
+    </div>
+    <div class="mv-layout">
+      <div class="mv-square-wrap">
+        <div class="mv-square" id="mv-square">
+          <iframe
+            id="mv-minimap-frame"
+            title="Миникарта World of Tanks Blitz"
+            loading="eager"
+            sandbox="allow-scripts allow-same-origin allow-pointer-lock"
+            referrerpolicy="same-origin"
+            hidden
+          ></iframe>
+          <canvas id="mv-canvas" width="480" height="480" aria-label="Резервный график телеметрии при отсутствии миникарты"></canvas>
+          <div id="mv-minimap-status" role="status" aria-live="polite" hidden>Ожидание данных карты…</div>
+          <div class="mv-overlay" id="mv-overlay">
+            <div class="mv-overlay-title" id="mv-overlay-title">Ожидание боя</div>
+            <div class="mv-overlay-text" id="mv-overlay-text">Во время боя координаты в логе недоступны; после завершения боя здесь появится трек машины игрока из реплея.</div>
+          </div>
+        </div>
+      </div>
+      <div class="mv-side">
+        <div class="mv-status-text" id="mv-status-text">Координаты движения в реальном времени недоступны: игровой лог их не содержит.</div>
+        <div class="mv-info-grid">
+          <div class="mv-info"><div class="mv-info-label">Игрок / машина</div><div class="mv-info-value" id="mv-player">—</div></div>
+          <div class="mv-info"><div class="mv-info-label">Карта</div><div class="mv-info-value" id="mv-map">—</div></div>
+          <div class="mv-info"><div class="mv-info-label">Кадров трека</div><div class="mv-info-value" id="mv-points">—</div></div>
+          <div class="mv-info"><div class="mv-info-label">Длина пути (X/Z)</div><div class="mv-info-value" id="mv-length">—</div></div>
+          <div class="mv-info"><div class="mv-info-label">Координаты кадра X / Y / Z, м</div><div class="mv-info-value" id="mv-coords">—</div></div>
+          <div class="mv-info"><div class="mv-info-label">Время кадра</div><div class="mv-info-value" id="mv-time">—</div></div>
+        </div>
+        <div class="mv-controls" id="mv-controls" hidden>
+          <button type="button" class="mv-btn" id="mv-play">▶ Воспроизвести (×4)</button>
+          <input type="range" id="mv-slider" min="0" max="0" step="1" value="0" aria-label="Кадр трека">
+          <span class="mv-frame" id="mv-frame">0 / 0</span>
+        </div>
+        <div class="mv-filters" id="mv-filters" hidden>
+          <span class="mv-filters-label">Маркеры:</span>
+          <button type="button" class="mv-filter on" data-category="battle">Бой (реплей)</button>
+          <button type="button" class="mv-filter on" data-category="self">Игрок (лог)</button>
+          <button type="button" class="mv-filter" data-category="log">Этапы и модули (лог)</button>
+          <button type="button" class="mv-filter" data-category="other">Прочее (лог)</button>
+        </div>
+        <div class="mv-legend" id="mv-legend" hidden>
+          <span class="mv-legend-item"><span class="mv-legend-dot start"></span>старт</span>
+          <span class="mv-legend-item"><span class="mv-legend-dot end"></span>конец трека</span>
+          <span class="mv-legend-item"><span class="mv-legend-dot vehicle"></span>текущий кадр</span>
+          <span class="mv-legend-item">ось X → вправо, ось Z → вверх; 1 клетка = шаг сетки, м</span>
+        </div>
+        <div class="mv-selected" id="mv-selected">Трек появится после боя: наведите курсор на маркер или выберите событие в списке.</div>
+        <div class="mv-event-list-wrap" id="mv-event-list-wrap" hidden>
+          <div class="mv-event-list-head">События на треке <span class="muted" id="mv-event-count"></span></div>
+          <div class="mv-event-list" id="mv-event-list"></div>
+        </div>
+      </div>
+    </div>
+    <div class="mv-footnote" id="mv-footnote">Игровой лог не содержит координат движения; live-позиции недоступны (provenance: unavailable). Ничего не дорисовывается и не интерполируется.</div>
+  </section>
+
+  <section class="panel events-panel">
+    <div class="panel-head">
+      <div>
+        <div class="eyebrow">Поток данных</div>
+        <h2>События в реальном времени</h2>
+      </div>
+      <div class="events-meta"><span id="events-count">0</span> показано <span class="muted">· последнее событие: <span id="events-freshness">—</span> · новые сверху · клик по строке — JSON</span></div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th id="time-column">Время (местное)</th>
+            <th>Событие</th>
+            <th>Детали</th>
+            <th>Фаза</th>
+            <th class="num">Задержка</th>
+          </tr>
+        </thead>
+        <tbody id="events-body"></tbody>
+      </table>
+      <div class="empty" id="events-empty">Событий пока нет. Они появятся здесь сразу после записи в лог.</div>
+    </div>
+  </section>
+
+  <footer>
+    <span>Только наблюдаемые/производные данные из лога; неизвестные поля не подменяются.</span>
+    <span class="api-links">API: <a href="/api/state" target="_blank" rel="noopener">/api/state</a> · <a href="/api/events" target="_blank" rel="noopener">/api/events</a> · <a href="/api/snapshots" target="_blank" rel="noopener">/api/snapshots</a> · <a href="/api/movement" target="_blank" rel="noopener">/api/movement</a> · <a href="/api/live-replay" target="_blank" rel="noopener">/api/live-replay</a> · <code>/api/stream</code> (SSE)</span>
+  </footer>
+</main>
+
+<script>
+(() => {
+  "use strict";
+
+  const MAX_ROWS = 500;
+  const app = {
+    data: null,
+    lastSeq: 0,
+    lastDelay: null,
+    lastEventAt: null,
+    rows: [],
+    seenSeqs: new Set(),
+    streamLive: false,
+    syncingEvents: false,
+    syncingState: false,
+    liveReplay: {
+      status: null,
+      statusKey: "",
+      battleId: null,
+      payload: null,
+      fetchedUpdatedAt: null,
+      fetching: false,
+      selectedEntity: "all",
+      actionsKey: "",
+      motion: Object.create(null),
+      trailAnimations: Object.create(null),
+      fastPositions: null,
+      fastPositionsPacket: -1,
+      view: null,
+      animationFrame: 0,
+    },
+    movement: {
+      status: null,
+      statusKey: "",
+      battleId: null,
+      payload: null,
+      payloadKey: "",
+      fetchedBattleId: null,
+      fetching: false,
+      frame: 0,
+      playing: null,
+      raf: null,
+      filters: { battle: true, self: true, log: false, other: false },
+      hoverMarkerId: null,
+      selectedMarkerId: null,
+      listKey: "",
+      view: null,
+    },
+  };
+
+  const byId = (id) => document.getElementById(id);
+  const node = (tag, className, text) => {
+    const item = document.createElement(tag);
+    if (className) item.className = className;
+    if (text !== undefined && text !== null) item.textContent = String(text);
+    return item;
+  };
+
+  const padNumber = (value, width = 2) => String(value).padStart(width, "0");
+
+
+  const minimapUi = {
+    requestKey: "",
+    failedKey: "",
+    filename: "",
+    loaded: false,
+    available: false,
+    sequence: 0,
+    battleId: null,
+    lastTelemetryKey: "",
+  };
+
+  function minimapBattleDetails() {
+    const payload = app.movement.payload;
+    const battleId = payload?.battle_id ?? app.movement.status?.battle_id ?? null;
+    const battles = [app.data?.active_battle, app.data?.last_battle].filter(Boolean);
+    const battle = battles.find((item) =>
+      battleId === null || String(item.battle_id) === String(battleId)
+    ) || null;
+    const fields = battle?.fields || {};
+    const map = payload?.map ?? fields.map?.value ?? null;
+    const mode = payload?.mode ?? fields.mode?.value ?? null;
+    return { battleId, map, mode };
+  }
+
+  function minimapStatus(message, visible = true) {
+    const status = byId("mv-minimap-status");
+    if (!status) return;
+    status.textContent = message || "";
+    status.hidden = !visible;
+  }
+
+  function clearMinimapFrame(reason) {
+    const frame = byId("mv-minimap-frame");
+    if (frame) {
+      frame.hidden = true;
+      if (frame.getAttribute("src") !== "about:blank") frame.src = "about:blank";
+    }
+    minimapUi.loaded = false;
+    minimapUi.available = false;
+    minimapUi.filename = "";
+    minimapUi.lastTelemetryKey = "";
+    minimapStatus(reason || "Миникарта недоступна.", Boolean(reason));
+  }
+
+  async function updateMinimapMap() {
+    const frame = byId("mv-minimap-frame");
+    if (!frame) return;
+    const details = minimapBattleDetails();
+    const battleChanged = details.battleId !== minimapUi.battleId;
+    if (battleChanged) {
+      minimapUi.battleId = details.battleId;
+      minimapUi.lastTelemetryKey = "";
+      postMinimapTelemetry();
+    }
+
+    if (details.map === null || details.map === "" || details.mode === null || details.mode === "") {
+      if (minimapUi.requestKey !== "" || minimapUi.available) {
+        minimapUi.requestKey = "";
+        minimapUi.failedKey = "";
+        minimapUi.sequence += 1;
+        clearMinimapFrame("Ожидание точного названия карты и режима боя из игровых данных.");
+      } else {
+        minimapStatus("Ожидание точного названия карты и режима боя из игровых данных.");
+      }
+      return;
+    }
+
+    const requestKey = String(details.map) + "|" + String(details.mode);
+    if (requestKey === minimapUi.requestKey) return;
+    minimapUi.requestKey = requestKey;
+    minimapUi.failedKey = "";
+    minimapUi.sequence += 1;
+    const sequence = minimapUi.sequence;
+    minimapUi.loaded = false;
+    minimapUi.available = false;
+    minimapUi.lastTelemetryKey = "";
+    frame.hidden = true;
+    frame.src = "about:blank";
+    minimapStatus("Поиск HTML-мини карты…");
+
+    try {
+      const params = new URLSearchParams({
+        map: String(details.map),
+        mode: String(details.mode),
+      });
+      const response = await fetch("/api/minimap?" + params.toString(), { cache: "no-store" });
+      const result = await response.json();
+      if (sequence !== minimapUi.sequence || requestKey !== minimapUi.requestKey) return;
+      if (!result || !result.available || !result.url) {
+        minimapUi.failedKey = requestKey;
+        clearMinimapFrame(result?.reason || "Для этой карты и режима миникарта не найдена.");
+        return;
+      }
+      minimapUi.filename = result.filename;
+      minimapUi.available = true;
+      frame.hidden = false;
+      minimapStatus("Загрузка " + (result.map_name_ru || result.map_name) + " · " + result.mode + "…");
+      frame.src = result.url;
+    } catch (error) {
+      if (sequence !== minimapUi.sequence) return;
+      minimapUi.failedKey = requestKey;
+      clearMinimapFrame("Не удалось получить справочник миникарт: " + String(error));
+    }
+  }
+
+  function postMinimapTelemetry(force = false) {
+    const frame = byId("mv-minimap-frame");
+    if (!frame || !minimapUi.available || !minimapUi.loaded || !frame.contentWindow) return;
+    const details = minimapBattleDetails();
+    const expectedKey = String(details.map ?? "") + "|" + String(details.mode ?? "");
+    if (expectedKey !== minimapUi.requestKey) return;
+    const mv = app.movement;
+    const payload = mv.payload;
+    let data = { kind: "none" };
+
+    if (isLivePayload(payload)) {
+      const tracks = Object.values(payload.tracks || {}).filter((track) =>
+        track && Array.isArray(track.segments)
+      ).map((track) => ({
+        entity_id: track.entity_id,
+        nickname: track.nickname,
+        relation: track.relation,
+        segments: track.segments.filter(Array.isArray),
+      }));
+      // Backend live coordinates are already gated. Positions are transferred
+      // only for explicitly exposed vehicles; hidden enemy positions are omitted.
+      const vehicles = (Array.isArray(payload.vehicles) ? payload.vehicles : [])
+        .filter((vehicle) => vehicle && vehicle.exposed === true && vehicle.position &&
+          Number.isFinite(vehicle.position.x) && Number.isFinite(vehicle.position.z))
+        .map((vehicle) => ({
+          entity_id: vehicle.entity_id,
+          nickname: vehicle.nickname,
+          relation: vehicle.relation,
+          position: { x: vehicle.position.x, z: vehicle.position.z },
+        }));
+      data = {
+        kind: "live",
+        tracks,
+        vehicles,
+        selectedVehicleId: mv.selectedVehicleId,
+        hoverVehicleId: mv.hoverVehicleId,
+      };
+    } else if (isPostPayload(payload) && payload.track && Array.isArray(payload.track.points)) {
+      const markers = visibleMarkers().map((entry) => {
+        const marker = entry.marker || {};
+        return {
+          marker_id: entry.key ?? marker.marker_id,
+          category: marker.category || "other",
+          x: marker.x,
+          z: marker.z,
+        };
+      }).filter((marker) => Number.isFinite(marker.x) && Number.isFinite(marker.z));
+      data = {
+        kind: "post",
+        points: payload.track.points,
+        frame: mv.frame,
+        markers,
+        selectedMarkerId: mv.selectedMarkerId,
+        hoverMarkerId: mv.hoverMarkerId,
+      };
+    }
+
+    const signature = [
+      payload?.battle_id ?? "",
+      payload?.generated_at ?? "",
+      data.kind,
+      data.kind === "post" ? data.frame : "",
+      data.kind === "post" ? data.markers.map((marker) => marker.marker_id).join(",") : "",
+      data.selectedVehicleId ?? "",
+      data.hoverVehicleId ?? "",
+      data.selectedMarkerId ?? "",
+      data.hoverMarkerId ?? "",
+    ].join("|");
+    if (!force && signature === minimapUi.lastTelemetryKey) return;
+    minimapUi.lastTelemetryKey = signature;
+    frame.contentWindow.postMessage({
+      type: "wotb:minimap:telemetry",
+      payload: data,
+    }, window.location.origin);
+  }
+
+  function handleMinimapInteraction(event) {
+    const frame = byId("mv-minimap-frame");
+    if (!frame || event.source !== frame.contentWindow || event.origin !== window.location.origin) return;
+    const message = event.data;
+    if (!message || message.type !== "wotb:minimap:interaction") return;
+    const mv = app.movement;
+    const item = message.item || {};
+
+    if (message.action === "hover-clear") {
+      mv.hoverVehicleId = null;
+      mv.hoverMarkerId = null;
+      if (isLivePayload(mv.payload)) updateLiveSelected(mv.payload);
+      else updateMarkerSelectionClasses();
+      updateMovementSelected();
+      postMinimapTelemetry(true);
+      return;
+    }
+
+    if (item.kind === "vehicle" && isLivePayload(mv.payload)) {
+      const id = item.vehicle?.entity_id ?? item.id;
+      if (message.action === "hover") {
+        mv.hoverVehicleId = id;
+        updateLiveSelected(mv.payload);
+      } else if (message.action === "select") {
+        mv.selectedVehicleId = String(mv.selectedVehicleId) === String(id) ? null : id;
+        updateLiveSelectionClasses();
+        updateLiveSelected(mv.payload);
+        updateLiveReadout(mv.payload);
+      }
+      updateMovementSelected();
+      postMinimapTelemetry(true);
+      return;
+    }
+
+    if (item.kind === "marker" && isPostPayload(mv.payload)) {
+      const match = visibleMarkers().find((entry) =>
+        String(entry.key) === String(item.id) ||
+        String(entry.marker?.marker_id) === String(item.marker?.marker_id)
+      );
+      if (!match) return;
+      if (message.action === "hover") {
+        mv.hoverMarkerId = match.key;
+        updateMovementSelected();
+        updateMarkerSelectionClasses();
+      } else if (message.action === "select") {
+        if (String(mv.selectedMarkerId) === String(match.key)) {
+          mv.selectedMarkerId = null;
+          updateMarkerSelectionClasses();
+          updateMovementSelected();
+        } else {
+          selectMarker(match.key, match.marker);
+        }
+      }
+      postMinimapTelemetry(true);
+    }
+  }
+
+  window.addEventListener("message", handleMinimapInteraction);
+  const minimapFrame = byId("mv-minimap-frame");
+  if (minimapFrame) {
+    minimapFrame.addEventListener("load", () => {
+      if (!minimapUi.filename || !minimapFrame.contentWindow) return;
+      try {
+        const expectedPath = "/minimaps/" + minimapUi.filename;
+        if (minimapFrame.contentWindow.location.pathname !== expectedPath) return;
+      } catch (_error) {
+        return;
+      }
+      minimapUi.loaded = true;
+      minimapStatus("", false);
+      const oldOverlay = byId("mv-overlay");
+      if (oldOverlay) oldOverlay.hidden = true;
+      postMinimapTelemetry(true);
+    });
+  }
+
+  function zoneLabel(date = new Date()) {
+    const offset = -date.getTimezoneOffset();
+    const sign = offset >= 0 ? "+" : "-";
+    const abs = Math.abs(offset);
+    return "UTC" + sign + padNumber(Math.floor(abs / 60)) + ":" + padNumber(abs % 60);
+  }
+
+  function fmtClock(date) {
+    return padNumber(date.getHours()) + ":" + padNumber(date.getMinutes()) + ":" + padNumber(date.getSeconds());
+  }
+
+  function fmtLocalTime(iso) {
+    if (!iso) return "—";
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return String(iso);
+    return (
+      padNumber(date.getHours()) + ":" + padNumber(date.getMinutes()) + ":" + padNumber(date.getSeconds()) +
+      "." + padNumber(date.getMilliseconds(), 3)
+    );
+  }
+
+  function fmtMs(value) {
+    if (typeof value !== "number" || !Number.isFinite(value)) return "—";
+    return (value >= 100 ? value.toFixed(0) : value.toFixed(1)) + " ms";
+  }
+
+  function fmtDuration(seconds) {
+    if (typeof seconds !== "number" || !Number.isFinite(seconds)) return "unknown";
+    if (seconds < 60) return seconds.toFixed(1) + " с";
+    const minutes = Math.floor(seconds / 60);
+    return minutes + " мин " + (seconds - minutes * 60).toFixed(1) + " с";
+  }
+
+  function phaseClass(phase) {
+    const safe = String(phase || "unknown").replace(/[^a-z0-9_-]/gi, "");
+    return "phase-" + (safe || "unknown");
+  }
+
+  function setConnection(kind, label) {
+    const pill = byId("connection-pill");
+    pill.classList.remove("live", "retry", "error");
+    if (kind) pill.classList.add(kind);
+    byId("connection-text").textContent = label;
+  }
+
+  function fieldInfo(field) {
+    if (!field) return { text: "unknown", provenance: "unknown" };
+    const value = field.value;
+    const provenance = field.provenance || "unknown";
+    if (value === null || value === undefined) return { text: "unknown", provenance };
+    if (typeof value === "boolean") return { text: value ? "да" : "нет", provenance };
+    return { text: String(value), provenance };
+  }
+
+  function setField(id, field, formatter) {
+    const element = byId(id);
+    if (!element) return;
+    const info = fieldInfo(field);
+    let text = info.text;
+    let provenance = info.provenance;
+    if (info.text !== "unknown" && formatter) {
+      const formatted = formatter(field.value);
+      if (formatted !== null && formatted !== undefined) text = formatted;
+    }
+    element.textContent = text;
+    element.classList.toggle("unknown", text === "unknown");
+    element.classList.toggle("derived", provenance === "derived" && text !== "unknown");
+    element.title = "provenance: " + provenance;
+  }
+
+  function renderBattle(data) {
+    const active = data.active_battle;
+    const last = data.last_battle;
+    const battle = active || last;
+    const content = byId("battle-content");
+    const empty = byId("battle-empty");
+    const phaseBadge = byId("phase-badge");
+    const statusChip = byId("battle-status");
+
+    if (!battle) {
+      byId("battle-eyebrow").textContent = "Активный бой";
+      byId("battle-title").textContent = "Ожидание боя…";
+      phaseBadge.textContent = "idle";
+      phaseBadge.className = "phase-badge phase-idle";
+      statusChip.hidden = true;
+      content.hidden = true;
+      empty.hidden = false;
+      return;
+    }
+
+    const isActive = Boolean(active);
+    byId("battle-eyebrow").textContent = isActive ? "Активный бой" : "Последний бой";
+    byId("battle-title").textContent = battle.battle_id || "—";
+    phaseBadge.textContent = battle.phase || "unknown";
+    phaseBadge.className = "phase-badge " + phaseClass(battle.phase);
+    statusChip.hidden = false;
+    statusChip.className = "status-chip" + (isActive ? " active" : "");
+    if (isActive) {
+      statusChip.textContent = "идёт наблюдение";
+    } else {
+      const reason = battle.closed_reason ? " · " + battle.closed_reason : "";
+      statusChip.textContent = "завершён" + reason;
+    }
+    content.hidden = false;
+    empty.hidden = true;
+
+    const fields = battle.fields || {};
+    setField("f-mode", fields.mode);
+    setField("f-map", fields.map);
+    setField("f-phase", fields.phase);
+    setField("f-elapsed", { value: battle.elapsed_seconds, provenance: battle.elapsed_seconds === null || battle.elapsed_seconds === undefined ? "unknown" : "derived" }, fmtDuration);
+    setField("f-self_vehicle_id", fields.self_vehicle_id);
+    setField("f-team_id", fields.team_id);
+    setField("f-observer_mode", fields.observer_mode);
+    setField("f-recording_active", fields.recording_active);
+    setField("f-self_left_world", fields.self_left_world);
+
+    const modulesBlock = byId("modules-block");
+    const modulesList = byId("modules-list");
+    modulesList.replaceChildren();
+    const modulesField = fields.modules || {};
+    const modules = modulesField.value && typeof modulesField.value === "object" ? modulesField.value : {};
+    const names = Object.keys(modules).sort();
+    if (names.length) {
+      modulesBlock.hidden = false;
+      for (const name of names) {
+        const info = modules[name] || {};
+        const lastEvent = info.last_event || "unknown";
+        const chip = node(
+          "span",
+          "chip" + (lastEvent === "destroyed" ? " destroyed" : ""),
+          name + " · ур. " + (info.level ?? "?") + " · " + lastEvent
+        );
+        chip.title = "наблюдение из лога; владелец и атакующий unknown";
+        modulesList.appendChild(chip);
+      }
+    } else {
+      modulesBlock.hidden = true;
+    }
+  }
+
+  function renderActivity(data) {
+    const battle = data.active_battle || data.last_battle;
+    const show = (id, value) => { byId(id).textContent = value === null || value === undefined ? "—" : String(value); };
+    show("m-raw", battle ? battle.raw_lines : null);
+    show("m-events", battle ? battle.event_count : null);
+    show("m-snapshots", battle ? battle.snapshot_count : null);
+    const process = data.process || {};
+    const processEl = byId("m-process");
+    processEl.classList.remove("good", "warn", "bad");
+    if (!process.supported) {
+      processEl.textContent = "n/a";
+    } else if (process.running === true) {
+      processEl.textContent = "работает";
+      processEl.classList.add("good");
+    } else if (process.running === false) {
+      processEl.textContent = "не найден";
+      processEl.classList.add("warn");
+    } else {
+      processEl.textContent = "—";
+    }
+  }
+
+  function renderLatency(data) {
+    const battle = data.active_battle || data.last_battle;
+    const latency = battle && battle.latency ? battle.latency : {};
+    const set = (id, text) => { byId(id).textContent = text; };
+    set("lat-last", fmtMs(app.lastDelay));
+    set("lat-median", fmtMs(latency.median_ms));
+    set("lat-p95", fmtMs(latency.p95_ms));
+    set("lat-max", fmtMs(latency.max_ms));
+  }
+
+
+  // ------------------------------------------------------- live replay tracks
+  const LR_COLORS = { self: "#e0e3e7", ally: "#b8bec5", enemy: "#858d96" };
+
+
+  function sampleLiveMotion(motion, now) {
+    if (!motion) return null;
+    if (!motion.durationMs) return { x: motion.to.x, z: motion.to.z };
+    const raw = Math.max(0, Math.min(1, (now - motion.startedAt) / motion.durationMs));
+    // Smoothstep: zero velocity at both ends, with no jump when a new sample arrives.
+    const eased = raw * raw * (3 - 2 * raw);
+    return {
+      x: motion.from.x + (motion.to.x - motion.from.x) * eased,
+      z: motion.from.z + (motion.to.z - motion.from.z) * eased,
+    };
+  }
+
+  function updateLiveTrailMotion(previousPayload, nextPayload, now) {
+    const live = app.liveReplay;
+    const previousTracks = previousPayload && previousPayload.tracks || {};
+    const nextTracks = nextPayload && nextPayload.tracks || {};
+    const animations = Object.create(null);
+    for (const [id, track] of Object.entries(nextTracks)) {
+      const segments = Array.isArray(track.segments) ? track.segments : [];
+      const oldSegments = previousTracks[id] && Array.isArray(previousTracks[id].segments)
+        ? previousTracks[id].segments : [];
+      for (let index = 0; index < segments.length; index += 1) {
+        const segment = segments[index];
+        if (!Array.isArray(segment) || !segment.length) continue;
+        const oldSegment = oldSegments[index];
+        const oldLast = oldSegment && oldSegment.length ? oldSegment[oldSegment.length - 1] : null;
+        const cutoffTime = oldLast ? Number(oldLast[0]) : null;
+        const newPoints = cutoffTime === null
+          ? segment
+          : segment.filter(point => Number(point[0]) > cutoffTime);
+        if (!newPoints.length) continue;
+        const points = oldLast ? [oldLast, ...newPoints] : newPoints;
+        const firstTime = Number(points[0][0]);
+        const lastTime = Number(points[points.length - 1][0]);
+        const gameDelta = Number.isFinite(firstTime) && Number.isFinite(lastTime)
+          ? Math.max(0, lastTime - firstTime) : 0;
+        animations[id + ":" + index] = {
+          entityId: String(id), relation: track.relation, points, cutoffTime,
+          startedAt: now,
+          durationMs: Math.max(140, Math.min(680, (gameDelta || 0.3) * 1000)),
+        };
+      }
+    }
+    live.trailAnimations = animations;
+  }
+
+  function updateLiveVehicleMarkers(previousVehicles, nextVehicles) {
+    const live = app.liveReplay;
+    const now = performance.now();
+    const previous = new Map((previousVehicles || []).map(v => [String(v.entity_id), v]));
+    const vehicles = Array.isArray(nextVehicles) ? nextVehicles : [];
+    const seen = new Set();
+    for (const vehicle of vehicles) {
+      const id = String(vehicle.entity_id);
+      if (!vehicle.exposed || !vehicle.position || !Number.isFinite(vehicle.position.x) || !Number.isFinite(vehicle.position.z)) {
+        delete live.motion[id];
+        continue;
+      }
+      seen.add(id);
+      const target = { x: Number(vehicle.position.x), z: Number(vehicle.position.z) };
+      const oldVehicle = previous.get(id);
+      if (oldVehicle && oldVehicle.position &&
+          Number(oldVehicle.position.packet_index) === Number(vehicle.position.packet_index)) {
+        // Another tank may have updated; do not restart this tank's animation
+        // when its own observed position frame has not changed.
+        continue;
+      }
+      const oldMotion = live.motion[id];
+      const sampled = oldMotion ? sampleLiveMotion(oldMotion, now) : null;
+      const oldPosition = oldVehicle && oldVehicle.exposed && oldVehicle.position
+        ? { x: Number(oldVehicle.position.x), z: Number(oldVehicle.position.z) }
+        : null;
+      const from = sampled || oldPosition || target;
+      const distance = Math.hypot(target.x - from.x, target.z - from.z);
+      const oldTime = oldVehicle && oldVehicle.position ? Number(oldVehicle.position.time) : NaN;
+      const newTime = Number(vehicle.position.time);
+      const gameDelta = Number.isFinite(oldTime) && Number.isFinite(newTime) ? newTime - oldTime : 0.45;
+      const durationMs = distance < 0.01 ? 0 : Math.max(80, Math.min(680, (gameDelta > 0 ? gameDelta : 0.45) * 1000));
+      live.motion[id] = { from, to: target, startedAt: now, durationMs };
+    }
+    for (const id of Object.keys(live.motion)) {
+      if (!seen.has(id)) delete live.motion[id];
+    }
+    if (!live.animationFrame) live.animationFrame = requestAnimationFrame(animateLiveVehicleOverlay);
+  }
+
+  function updateLiveVehicleMotion(previousPayload, nextPayload) {
+    const live = app.liveReplay;
+    updateLiveTrailMotion(previousPayload, nextPayload, performance.now());
+    const packetCount = Number(nextPayload && nextPayload.source && nextPayload.source.packet_count) || 0;
+    if (!Array.isArray(live.fastPositions) || packetCount >= live.fastPositionsPacket) {
+      const previous = live.fastPositions || (previousPayload && previousPayload.vehicles) || [];
+      const next = Array.isArray(nextPayload.vehicles) ? nextPayload.vehicles : [];
+      updateLiveVehicleMarkers(previous, next);
+      live.fastPositions = next;
+      live.fastPositionsPacket = packetCount;
+    }
+  }
+
+  function liveMarkerCanvasMetrics() {
+    const canvas = byId("lr-marker-canvas");
+    if (!canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const ratio = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+    const width = Math.round(rect.width * ratio);
+    const height = Math.round(rect.height * ratio);
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    return { ctx, width: rect.width, height: rect.height };
+  }
+
+  function drawLiveVehicleOverlay() {
+    const metrics = liveMarkerCanvasMetrics();
+    if (!metrics) return;
+    const { ctx, width, height } = metrics;
+    ctx.clearRect(0, 0, width, height);
+    const live = app.liveReplay;
+    const payload = live.payload;
+    const view = live.view;
+    if (!payload || !view || document.hidden) return;
+    const selected = live.selectedEntity;
+    const now = performance.now();
+
+    // Reveal the new tail of each already visibility-gated segment independently.
+    // Segments are never joined across a visibility gap.
+    for (const animation of Object.values(live.trailAnimations || {})) {
+      if (selected !== "all" && String(animation.entityId) !== String(selected)) continue;
+      const points = animation.points || [];
+      if (!points.length) continue;
+      const raw = animation.durationMs
+        ? Math.max(0, Math.min(1, (now - animation.startedAt) / animation.durationMs)) : 1;
+      const progress = raw * raw * (3 - 2 * raw);
+      const firstTime = Number(points[0][0]);
+      const lastTime = Number(points[points.length - 1][0]);
+      const visibleUntil = firstTime + (lastTime - firstTime) * progress;
+      const visiblePoints = [];
+      let previousPoint = null;
+      for (const point of points) {
+        const pointTime = Number(point[0]);
+        if (pointTime <= visibleUntil) {
+          visiblePoints.push(point);
+          previousPoint = point;
+          continue;
+        }
+        if (previousPoint && pointTime > Number(previousPoint[0]) && visibleUntil > Number(previousPoint[0])) {
+          const fraction = Math.max(0, Math.min(1, (visibleUntil - Number(previousPoint[0])) / (pointTime - Number(previousPoint[0]))));
+          visiblePoints.push([
+            visibleUntil,
+            Number(previousPoint[1]) + (Number(point[1]) - Number(previousPoint[1])) * fraction,
+            Number(previousPoint[2]) + (Number(point[2]) - Number(previousPoint[2])) * fraction,
+            Number(previousPoint[3]) + (Number(point[3]) - Number(previousPoint[3])) * fraction,
+          ]);
+        }
+        break;
+      }
+      if (!visiblePoints.length) visiblePoints.push(points[0]);
+      const color = LR_COLORS[animation.relation] || "#aeb4bb";
+      if (visiblePoints.length === 1) {
+        const p = view.mapPoint(Number(visiblePoints[0][1]), Number(visiblePoints[0][3]));
+        ctx.beginPath(); ctx.arc(p.x, p.y, 2.4, 0, Math.PI * 2);
+        ctx.fillStyle = color; ctx.fill();
+      } else {
+        ctx.beginPath();
+        visiblePoints.forEach((point, index) => {
+          const p = view.mapPoint(Number(point[1]), Number(point[3]));
+          if (index === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+        });
+        ctx.strokeStyle = color;
+        ctx.lineWidth = selected === "all" ? 2.2 : 3.2;
+        ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.stroke();
+      }
+    }
+
+    // Current markers are smoothed separately and are removed immediately when visibility is lost.
+    const vehicles = Array.isArray(live.fastPositions)
+      ? live.fastPositions
+      : (Array.isArray(payload.vehicles) ? payload.vehicles : []);
+    for (const vehicle of vehicles) {
+      if (selected !== "all" && String(vehicle.entity_id) !== String(selected)) continue;
+      if (!vehicle.exposed || !vehicle.position) continue;
+      const position = sampleLiveMotion(live.motion[String(vehicle.entity_id)], now)
+        || { x: Number(vehicle.position.x), z: Number(vehicle.position.z) };
+      const point = view.mapPoint(position.x, position.z);
+      const color = LR_COLORS[vehicle.relation] || "#aeb4bb";
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, vehicle.relation === "self" ? 6.5 : 5.2, 0, Math.PI * 2);
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = "rgba(238, 240, 242, .92)";
+      ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+  }
+
+  function animateLiveVehicleOverlay() {
+    const live = app.liveReplay;
+    live.animationFrame = 0;
+    if (!document.hidden) drawLiveVehicleOverlay();
+    const now = performance.now();
+    const markerMoving = Object.values(live.motion).some(
+      motion => motion.durationMs > 0 && now < motion.startedAt + motion.durationMs
+    );
+    const trailMoving = Object.values(live.trailAnimations || {}).some(
+      animation => now < animation.startedAt + animation.durationMs
+    );
+    if (markerMoving || trailMoving) {
+      live.animationFrame = requestAnimationFrame(animateLiveVehicleOverlay);
+    } else if (Object.keys(live.trailAnimations || {}).length) {
+      live.trailAnimations = Object.create(null);
+      drawLiveReplay();
+    }
+  }
+
+  function fmtReplayClock(value) {
+    const seconds = Number(value);
+    if (!Number.isFinite(seconds)) return "—";
+    const total = Math.max(0, Math.floor(seconds));
+    return Math.floor(total / 60) + ":" + padNumber(total % 60);
+  }
+
+  function liveTrackEntries() {
+    const tracks = app.liveReplay.payload && app.liveReplay.payload.tracks;
+    if (!tracks || typeof tracks !== "object") return [];
+    return Object.entries(tracks).filter(([, track]) => track && Number(track.point_count) > 0);
+  }
+
+  function populateLiveTankSelect() {
+    const select = byId("lr-tank-select");
+    if (!select) return;
+    const current = app.liveReplay.selectedEntity;
+    const entries = liveTrackEntries();
+    const optionKey = entries.map(([id, track]) => [id, track.nickname || "", track.relation_label || track.relation || ""].join(":")).join("|");
+    app.liveReplay.selectedEntity = (current === "all" || entries.some(([id]) => String(id) === String(current))) ? current : "all";
+    if (select.dataset.optionsKey === optionKey) {
+      if (select.value !== app.liveReplay.selectedEntity) select.value = app.liveReplay.selectedEntity;
+      return;
+    }
+    select.dataset.optionsKey = optionKey;
+    select.replaceChildren();
+    const all = document.createElement("option");
+    all.value = "all";
+    all.textContent = "Все видимые танки";
+    select.appendChild(all);
+    for (const [id, track] of entries) {
+      const option = document.createElement("option");
+      option.value = String(id);
+      option.textContent = (track.nickname || ("#" + id)) + " · " + (track.relation_label || track.relation || "машина");
+      select.appendChild(option);
+    }
+    app.liveReplay.selectedEntity = (current === "all" || entries.some(([id]) => String(id) === String(current))) ? current : "all";
+    select.value = app.liveReplay.selectedEntity;
+  }
+
+  function liveCanvasMetrics() {
+    const canvas = byId("lr-canvas");
+    if (!canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const ratio = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+    const w = Math.round(rect.width * ratio);
+    const h = Math.round(rect.height * ratio);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    return { canvas, ctx, width: rect.width, height: rect.height };
+  }
+
+  function drawLiveReplay() {
+    app.liveReplay.view = null;
+    const metrics = liveCanvasMetrics();
+    if (!metrics) return;
+    const { ctx, width, height } = metrics;
+    const payload = app.liveReplay.payload;
+    ctx.clearRect(0, 0, width, height);
+    ctx.fillStyle = "#080f1c";
+    ctx.fillRect(0, 0, width, height);
+    const selected = app.liveReplay.selectedEntity;
+    const allEntries = liveTrackEntries();
+    const entries = allEntries.filter(([id]) => selected === "all" || String(id) === String(selected));
+    const points = [];
+    const boundsPoints = [];
+    for (const [id, track] of allEntries) {
+      for (const segment of (track.segments || [])) {
+        for (const point of segment || []) {
+          if (!Array.isArray(point) || !Number.isFinite(point[1]) || !Number.isFinite(point[3])) continue;
+          boundsPoints.push(point);
+          if (selected === "all" || String(id) === String(selected)) points.push(point);
+        }
+      }
+    }
+    const overlay = byId("lr-overlay");
+    if (!payload || !points.length) {
+      if (overlay) overlay.hidden = false;
+      drawLiveVehicleOverlay();
+      return;
+    }
+    if (overlay) overlay.hidden = true;
+
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const point of boundsPoints) {
+      minX = Math.min(minX, point[1]); maxX = Math.max(maxX, point[1]);
+      minZ = Math.min(minZ, point[3]); maxZ = Math.max(maxZ, point[3]);
+    }
+
+    // Automatic extent is stable during the battle. Manual zoom is applied
+    // separately, so tracking updates do not fight the user's zoom choice.
+    const fixedMapSize = (value) => {
+      if (value <= 500) return 500;
+      if (value <= 1000) return 1000;
+      if (value <= 1500) return 1500;
+      return Math.ceil(value / 500) * 500;
+    };
+    const clampLiveZoom = (value) => Math.min(4, Math.max(0.25, Number(value) || 1));
+    const battleKey = String(payload.battle_id || app.liveReplay.battleId || "");
+    let viewBox = app.liveReplay.viewBox;
+    if (!viewBox || viewBox.battleId !== battleKey) {
+      const anchorX = (minX + maxX) / 2;
+      const anchorZ = (minZ + maxZ) / 2;
+      const initialSpan = Math.max(maxX - minX, maxZ - minZ, 1);
+      viewBox = {
+        battleId: battleKey,
+        anchorX,
+        anchorZ,
+        centerX: anchorX,
+        centerZ: anchorZ,
+        size: fixedMapSize(initialSpan),
+        zoom: 1,
+      };
+      app.liveReplay.viewBox = viewBox;
+    } else {
+      if (!Number.isFinite(viewBox.anchorX)) viewBox.anchorX = viewBox.centerX;
+      if (!Number.isFinite(viewBox.anchorZ)) viewBox.anchorZ = viewBox.centerZ;
+      if (!Number.isFinite(viewBox.centerX)) viewBox.centerX = viewBox.anchorX;
+      if (!Number.isFinite(viewBox.centerZ)) viewBox.centerZ = viewBox.anchorZ;
+      viewBox.zoom = clampLiveZoom(viewBox.zoom);
+      const requiredSize = 2 * Math.max(
+        Math.abs(minX - viewBox.anchorX),
+        Math.abs(maxX - viewBox.anchorX),
+        Math.abs(minZ - viewBox.anchorZ),
+        Math.abs(maxZ - viewBox.anchorZ),
+      );
+      if (requiredSize > viewBox.size) {
+        const previousSize = viewBox.size;
+        const nextSize = fixedMapSize(requiredSize);
+        // Preserve the on-screen world span when the automatic extent grows.
+        viewBox.zoom = clampLiveZoom(viewBox.zoom * (nextSize / previousSize));
+        viewBox.size = nextSize;
+      }
+    }
+
+    viewBox.zoom = clampLiveZoom(viewBox.zoom);
+    const renderSize = viewBox.size / viewBox.zoom;
+    const pad = 38;
+    const scale = Math.min((width - 2 * pad) / renderSize, (height - 2 * pad) / renderSize);
+    const centerX = viewBox.centerX;
+    const centerZ = viewBox.centerZ;
+    const mapPoint = (x, z) => ({ x: width / 2 + (x - centerX) * scale, y: height / 2 - (z - centerZ) * scale });
+    app.liveReplay.view = { mapPoint, centerX, centerZ, scale, width, height, pad, renderSize };
+
+    const span = renderSize;
+    const gridStep = span > 700 ? 100 : span > 300 ? 50 : span > 120 ? 25 : span > 60 ? 10 : 5;
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(113, 139, 177, .13)";
+    ctx.fillStyle = "rgba(157, 177, 209, .55)";
+    ctx.font = "10px Cascadia Mono, Consolas, monospace";
+    const halfSize = renderSize / 2;
+    const left = centerX - halfSize;
+    const right = centerX + halfSize;
+    const bottom = centerZ - halfSize;
+    const top = centerZ + halfSize;
+    for (let x = Math.ceil(left / gridStep) * gridStep; x <= right; x += gridStep) {
+      const p = mapPoint(x, 0);
+      ctx.beginPath(); ctx.moveTo(p.x, pad); ctx.lineTo(p.x, height - pad); ctx.stroke();
+      if (p.x > 8 && p.x < width - 8) ctx.fillText(String(x), p.x + 3, height - 12);
+    }
+    for (let z = Math.ceil(bottom / gridStep) * gridStep; z <= top; z += gridStep) {
+      const p = mapPoint(0, z);
+      ctx.beginPath(); ctx.moveTo(pad, p.y); ctx.lineTo(width - pad, p.y); ctx.stroke();
+      if (p.y > 10 && p.y < height - 8) ctx.fillText(String(z), 6, p.y - 3);
+    }
+    const origin = mapPoint(0, 0);
+    if (origin.x >= pad && origin.x <= width - pad) {
+      ctx.strokeStyle = "rgba(76, 201, 240, .28)";
+      ctx.beginPath(); ctx.moveTo(origin.x, pad); ctx.lineTo(origin.x, height - pad); ctx.stroke();
+    }
+    if (origin.y >= pad && origin.y <= height - pad) {
+      ctx.strokeStyle = "rgba(76, 201, 240, .28)";
+      ctx.beginPath(); ctx.moveTo(pad, origin.y); ctx.lineTo(width - pad, origin.y); ctx.stroke();
+    }
+    ctx.fillStyle = "#8292b2";
+    ctx.fillText("X →", width - 34, height - 9);
+    ctx.fillText("Z ↑", 7, 13);
+    ctx.textAlign = "right";
+    ctx.fillText("Масштаб: " + Math.round(renderSize), width - 8, 13);
+    ctx.textAlign = "left";
+    const zoomLabel = byId("lr-zoom-level");
+    if (zoomLabel) zoomLabel.textContent = Math.round(renderSize) + " ед.";
+
+    const vehicles = Array.isArray(payload.vehicles) ? payload.vehicles : [];
+    for (const [id, track] of entries) {
+      const color = LR_COLORS[track.relation] || "#a9b5cb";
+      const currentVehicle = vehicles.find(item => String(item.entity_id) === String(id));
+      const visibleNow = Boolean(currentVehicle && currentVehicle.exposed && currentVehicle.position);
+      const isSelected = selected !== "all";
+      const segments = track.segments || [];
+      for (let segmentIndex = 0; segmentIndex < segments.length; segmentIndex += 1) {
+        const segment = segments[segmentIndex];
+        if (!Array.isArray(segment) || !segment.length) continue;
+        const animation = app.liveReplay.trailAnimations[id + ":" + segmentIndex];
+        const stableSegment = animation
+          ? (animation.cutoffTime === null ? [] : segment.filter(point => Number(point[0]) <= animation.cutoffTime))
+          : segment;
+        if (!stableSegment.length) continue;
+        ctx.beginPath();
+        stableSegment.forEach((point, index) => {
+          const p = mapPoint(point[1], point[3]);
+          if (index === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+        });
+        ctx.strokeStyle = color;
+        ctx.globalAlpha = isSelected ? 1 : .78;
+        ctx.lineWidth = isSelected ? 3.2 : 2.1;
+        ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.stroke();
+      }
+      const lastSegment = segments.filter(s => Array.isArray(s) && s.length).slice(-1)[0];
+      const lastSegmentIndex = segments.length - 1;
+      const lastAnimation = app.liveReplay.trailAnimations[id + ":" + lastSegmentIndex];
+      const stableLastSegment = lastSegment && lastAnimation
+        ? (lastAnimation.cutoffTime === null ? [] : lastSegment.filter(point => Number(point[0]) <= lastAnimation.cutoffTime))
+        : lastSegment;
+      if (stableLastSegment && stableLastSegment.length) {
+        const last = stableLastSegment[stableLastSegment.length - 1];
+        const p = mapPoint(last[1], last[3]);
+        ctx.globalAlpha = 1;
+        ctx.beginPath(); ctx.arc(p.x, p.y, isSelected ? 5 : 3.5, 0, Math.PI * 2);
+        ctx.fillStyle = color; ctx.fill();
+        ctx.font = "11px Segoe UI, sans-serif";
+        ctx.fillStyle = "#e8eefb";
+        const lastLabel = (track.nickname || ("#" + id)) + (track.relation === "enemy" && !visibleNow ? " · последняя видимость" : "");
+        ctx.fillText(lastLabel, p.x + 7, p.y - 7);
+      }
+    }
+
+    // Moving vehicle markers are painted on a lightweight overlay canvas.
+    // The historical trajectory below remains the exact observed point stream.
+    ctx.globalAlpha = 1;
+    drawLiveVehicleOverlay();
+  }
+
+  function setLiveMapZoom(nextZoom, clientX = null, clientY = null) {
+    const viewBox = app.liveReplay.viewBox;
+    const view = app.liveReplay.view;
+    const canvas = byId("lr-canvas");
+    if (!viewBox || !view || !canvas || !Number.isFinite(view.scale) || view.scale <= 0) return;
+
+    const zoom = Math.min(4, Math.max(0.25, Number(nextZoom) || 1));
+    if (Math.abs(zoom - viewBox.zoom) < 0.0001) return;
+
+    // When the wheel is used, keep the world point under the pointer fixed.
+    if (Number.isFinite(clientX) && Number.isFinite(clientY)) {
+      const rect = canvas.getBoundingClientRect();
+      const localX = Math.max(0, Math.min(view.width, clientX - rect.left));
+      const localY = Math.max(0, Math.min(view.height, clientY - rect.top));
+      const worldX = view.centerX + (localX - view.width / 2) / view.scale;
+      const worldZ = view.centerZ - (localY - view.height / 2) / view.scale;
+      const nextRenderSize = viewBox.size / zoom;
+      const nextScale = Math.min(
+        (view.width - 2 * view.pad) / nextRenderSize,
+        (view.height - 2 * view.pad) / nextRenderSize,
+      );
+      viewBox.centerX = worldX - (localX - view.width / 2) / nextScale;
+      viewBox.centerZ = worldZ + (localY - view.height / 2) / nextScale;
+    }
+
+    viewBox.zoom = zoom;
+    drawLiveReplay();
+  }
+
+  function resetLiveMapZoom() {
+    const viewBox = app.liveReplay.viewBox;
+    if (!viewBox) return;
+    viewBox.zoom = 1;
+    viewBox.centerX = viewBox.anchorX;
+    viewBox.centerZ = viewBox.anchorZ;
+    drawLiveReplay();
+  }
+
+  function liveActionDescription(action) {
+    const actor = action.actor || "Неизвестный игрок";
+    const target = action.target ? " → " + action.target : "";
+    const details = action.details || {};
+    switch (action.type) {
+      case "shot": return actor + " — выстрел";
+      case "hit": return actor + target + " — попадание";
+      case "damage": return actor + target + " — урон " + (details.damage ?? "?") + " HP";
+      case "kill": return actor + target + " — уничтожение";
+      case "battle_end": return "Бой завершён · " + (details.winner_label || "победитель неизвестен");
+      default: return actor + target + " · " + (action.type || "событие");
+    }
+  }
+
+  function renderLiveActions() {
+    const payload = app.liveReplay.payload;
+    const list = byId("lr-actions");
+    if (!list) return;
+    const actions = payload && Array.isArray(payload.actions) ? payload.actions : [];
+    const last = actions.length ? actions[actions.length - 1] : null;
+    const total = payload && payload.action_summary ? payload.action_summary.total : actions.length;
+    const key = [payload && payload.battle_id || "", total, actions.length, last ? last.time : "", last ? last.packet_index : "", last ? last.type : ""].join("|");
+    if (app.liveReplay.actionsKey === key) return;
+    app.liveReplay.actionsKey = key;
+    list.replaceChildren();
+    const recent = actions.slice(-300).reverse();
+    if (!recent.length) {
+      list.appendChild(node("div", "empty", "Боевые события пока не обнаружены."));
+    } else {
+      for (const action of recent) {
+        const row = node("div", "lr-action");
+        row.appendChild(node("span", "lr-action-time", fmtReplayClock(action.time)));
+        const text = node("div", "lr-action-text");
+        const kind = node("span", "lr-action-type " + (action.type || ""), String(action.type || "event").toUpperCase());
+        text.append(kind, document.createTextNode(" · " + liveActionDescription(action)));
+        row.appendChild(text);
+        list.appendChild(row);
+      }
+    }
+    byId("lr-action-count").textContent = total === undefined ? "" : "· " + total + " всего";
+  }
+
+  function renderLiveReplay(drawMap = true) {
+    const state = app.liveReplay.status || { status: "idle" };
+    const payload = app.liveReplay.payload;
+    const status = state.status || "idle";
+    const labels = {
+      idle: "Ожидание", waiting_for_recording: "Ожидание записи", waiting_for_header: "Заголовок",
+      waiting_for_packets: "Ожидание пакетов", waiting_for_player_identity: "Ожидание игрока",
+      live: "LIVE", ready: "Сохранено", unavailable: "Недоступно", error: "Ошибка",
+    };
+    byId("lr-status-badge").textContent = labels[status] || status;
+    byId("lr-status-badge").className = "phase-badge" + (status === "live" || status === "ready" ? " lr-live-badge" : "");
+    byId("lr-provenance").textContent = "provenance: " + (state.provenance || (payload && payload.provenance) || "unavailable");
+    const overlay = byId("lr-overlay");
+    const hasTracks = Boolean(payload && Object.values(payload.tracks || {}).some(track => Number(track.point_count) > 0));
+    if (hasTracks) {
+      overlay.hidden = true;
+      byId("lr-status-text").textContent = status === "ready"
+        ? "Бой завершён. Итоговые live-треки и история сохранены в каталоге боя."
+        : "Координаты обновляются по мере поступления полных пакетов активного реплея.";
+      byId("lr-footnote").textContent = "Источник: активный data.replay (live_replay_recording). Линии трека строятся по фактическим кадрам без изменения данных. Текущий маркер плавно анимируется между двумя полученными кадрами только для отображения. Противники — только в подтверждённых интервалах видимости; разрывы не соединяются.";
+      const allTracks = Object.values(payload.tracks || {});
+      const tracked = allTracks.filter(t => Number(t.point_count) > 0).length;
+      byId("lr-vehicles").textContent = String(tracked) + " / " + allTracks.length;
+      byId("lr-points").textContent = String(payload.total_track_points ?? "—");
+      byId("lr-packets").textContent = String((payload.stats || {}).packet_count ?? state.packet_count ?? "—");
+      byId("lr-action-total").textContent = String((payload.action_summary || {}).total ?? (payload.actions || []).length);
+      populateLiveTankSelect();
+    } else {
+      overlay.hidden = false;
+      const title = status === "error" ? "Ошибка чтения реплея" : status === "unavailable" ? "Live-трек недоступен" : "Ожидание координат";
+      byId("lr-overlay-title").textContent = title;
+      byId("lr-overlay-text").textContent = state.reason || "Когда клиент начнёт запись data.replay, здесь появятся траектории доступных машин.";
+      byId("lr-status-text").textContent = state.reason || "Ожидание данных активного реплея.";
+      byId("lr-footnote").textContent = "Координаты не извлекаются из диагностического лога. Требуется активная запись recording_*.tbreplay/data.replay.";
+      byId("lr-vehicles").textContent = "—";
+      byId("lr-points").textContent = "—";
+      byId("lr-packets").textContent = String(state.packet_count ?? "—");
+      byId("lr-action-total").textContent = "—";
+      populateLiveTankSelect();
+    }
+    renderLiveActions();
+    if (drawMap) drawLiveReplay();
+    else drawLiveVehicleOverlay();
+  }
+
+  function liveReplayStatusKey(status) {
+    if (!status || typeof status !== "object") return "none";
+    return [status.battle_id || "", status.status || "", status.updated_at || "", status.reason || "", status.point_count || 0].join("|");
+  }
+
+  function applyLiveReplayPayload(payload) {
+    if (!payload || typeof payload !== "object" || !payload.battle_id || !payload.tracks) return false;
+    const current = app.liveReplay;
+    const changed = !current.payload || current.payload.battle_id !== payload.battle_id || current.payload.generated_at !== payload.generated_at;
+    if (current.battleId !== payload.battle_id) {
+      current.selectedEntity = "all";
+      current.actionsKey = "";
+    }
+    updateLiveVehicleMotion(current.payload, payload);
+    current.battleId = payload.battle_id;
+    current.payload = payload;
+    current.fetchedUpdatedAt = (current.status && current.status.updated_at) || payload.generated_at;
+    if (changed) current.actionsKey = "";
+    return changed;
+  }
+
+  async function ensureLiveReplayPayload(force = false) {
+    const live = app.liveReplay;
+    const state = live.status;
+    if (!state || !state.battle_id || !["live", "ready"].includes(state.status)) return;
+    const version = state.updated_at || "";
+    if (!force && live.payload && live.payload.battle_id === state.battle_id && live.fetchedUpdatedAt === version) return;
+    if (live.fetching) return;
+    live.fetching = true;
+    const requestedBattle = state.battle_id;
+    try {
+      const response = await fetch("/api/live-replay?battle_id=" + encodeURIComponent(requestedBattle), { cache: "no-store" });
+      if (!response.ok) return;
+      const payload = await response.json();
+      if (payload && payload.battle_id === requestedBattle && payload.tracks) {
+        applyLiveReplayPayload(payload);
+        live.fetchedUpdatedAt = version || payload.generated_at;
+        renderLiveReplay();
+      }
+    } catch (error) {
+      /* the next state tick or SSE notification retries */
+    } finally {
+      live.fetching = false;
+    }
+  }
+
+  function handleLiveReplayStatus(status, force = false) {
+    if (!status || typeof status !== "object") return;
+    const live = app.liveReplay;
+    const key = liveReplayStatusKey(status);
+    const newBattle = live.battleId !== (status.battle_id || null);
+    if (newBattle) {
+      live.payload = null;
+      live.fastPositions = null;
+      live.fastPositionsPacket = -1;
+      live.motion = Object.create(null);
+      live.trailAnimations = Object.create(null);
+      live.selectedEntity = "all";
+      live.actionsKey = "";
+      live.fetchedUpdatedAt = null;
+    }
+    live.battleId = status.battle_id || null;
+    live.status = status;
+    const changed = key !== live.statusKey;
+    live.statusKey = key;
+    if (newBattle || changed || force) renderLiveReplay(newBattle);
+    ensureLiveReplayPayload(newBattle || changed || force);
+  }
+
+  function applyLiveReplayEvent(message) {
+    if (!message || typeof message !== "object") return;
+    const status = message.status || message;
+    handleLiveReplayStatus(status, true);
+  }
+
+  function applyLivePositionsEvent(message) {
+    if (!message || typeof message !== "object" || !Array.isArray(message.positions)) return;
+    const live = app.liveReplay;
+    const battleId = String(message.battle_id || "");
+    if (!battleId || battleId !== String(live.battleId || "")) return;
+    const packetCount = Number(message.packet_count) || 0;
+    if (packetCount < live.fastPositionsPacket) return;
+    const previous = live.fastPositions || (live.payload && live.payload.vehicles) || [];
+    updateLiveVehicleMarkers(previous, message.positions);
+    live.fastPositions = message.positions;
+    live.fastPositionsPacket = packetCount;
+    drawLiveVehicleOverlay();
+  }
+
+  function initLiveReplayControls() {
+    const select = byId("lr-tank-select");
+    if (select) select.addEventListener("change", () => {
+      app.liveReplay.selectedEntity = select.value || "all";
+      drawLiveReplay();
+    });
+    window.addEventListener("resize", drawLiveReplay);
+    const zoomIn = byId("lr-zoom-in");
+    const zoomOut = byId("lr-zoom-out");
+    const zoomReset = byId("lr-zoom-reset");
+    if (zoomIn) zoomIn.addEventListener("click", () => setLiveMapZoom((app.liveReplay.viewBox?.zoom || 1) * 1.25));
+    if (zoomOut) zoomOut.addEventListener("click", () => setLiveMapZoom((app.liveReplay.viewBox?.zoom || 1) / 1.25));
+    if (zoomReset) zoomReset.addEventListener("click", resetLiveMapZoom);
+
+    const wrap = byId("lr-map-wrap");
+    if (wrap) {
+      wrap.addEventListener("wheel", (event) => {
+        if (!app.liveReplay.view || !app.liveReplay.viewBox || !event.deltaY) return;
+        event.preventDefault();
+        const factor = Math.min(1.3, Math.max(0.7, Math.pow(1.0015, -event.deltaY)));
+        setLiveMapZoom((app.liveReplay.viewBox.zoom || 1) * factor, event.clientX, event.clientY);
+      }, { passive: false });
+
+      // Drag the map with the left mouse button without changing its zoom.
+      let panPointer = null;
+      const finishPan = (event) => {
+        if (!panPointer) return;
+        if (event && event.pointerId !== panPointer.pointerId) return;
+        const pointerId = panPointer.pointerId;
+        panPointer = null;
+        wrap.classList.remove("is-panning");
+        if (typeof wrap.hasPointerCapture === "function" && wrap.hasPointerCapture(pointerId)) {
+          wrap.releasePointerCapture(pointerId);
+        }
+      };
+
+      wrap.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0 || !app.liveReplay.view || !app.liveReplay.viewBox) return;
+        const target = event.target;
+        if (target && typeof target.closest === "function" &&
+            target.closest(".lr-map-controls, button, select, input, a")) return;
+        panPointer = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+        wrap.classList.add("is-panning");
+        if (typeof wrap.setPointerCapture === "function") {
+          wrap.setPointerCapture(event.pointerId);
+        }
+        event.preventDefault();
+      });
+
+      wrap.addEventListener("pointermove", (event) => {
+        if (!panPointer || panPointer.pointerId !== event.pointerId) return;
+        const dx = event.clientX - panPointer.x;
+        const dy = event.clientY - panPointer.y;
+        panPointer.x = event.clientX;
+        panPointer.y = event.clientY;
+        if (!dx && !dy) return;
+
+        const view = app.liveReplay.view;
+        const viewBox = app.liveReplay.viewBox;
+        if (!view || !viewBox || !Number.isFinite(view.scale) || view.scale <= 0) return;
+
+        // A rightward drag moves the map right; zoom remains unchanged.
+        viewBox.centerX -= dx / view.scale;
+        viewBox.centerZ += dy / view.scale;
+        drawLiveReplay();
+        event.preventDefault();
+      });
+
+      wrap.addEventListener("pointerup", finishPan);
+      wrap.addEventListener("pointercancel", finishPan);
+      wrap.addEventListener("lostpointercapture", finishPan);
+    }
+    if (wrap && typeof ResizeObserver !== "undefined") {
+      const observer = new ResizeObserver(drawLiveReplay);
+      observer.observe(wrap);
+    }
+  }
+
+  // ----------------------------------------------------------- movement panel
+  const MV_COLORS = { battle: "#3ddc97", self: "#ffb703", log: "#b28dff", other: "#8b99b8" };
+  const MV_STATUS_LABELS = {
+    idle: "idle",
+    unavailable_live: "live: координаты недоступны",
+    pending: "ожидание артефактов",
+    queued: "в очереди",
+    decoding: "разбор реплея",
+    ready: "готово (после боя)",
+    unavailable: "недоступно",
+    error: "ошибка",
+  };
+
+  function fmtNumber(value, digits = 1) {
+    if (typeof value !== "number" || !Number.isFinite(value)) return "—";
+    return value.toFixed(digits);
+  }
+
+  function markerKey(marker, index) {
+    return marker && marker.marker_id ? String(marker.marker_id) : "marker-" + index;
+  }
+
+  function visibleMarkers() {
+    const payload = app.movement.payload;
+    if (!payload) return [];
+    const markers = Array.isArray(payload.event_markers) ? payload.event_markers : [];
+    const filters = app.movement.filters;
+    const items = [];
+    for (let index = 0; index < markers.length; index++) {
+      const marker = markers[index];
+      const category = marker && marker.category ? marker.category : "other";
+      if (!filters[category]) continue;
+      items.push({ marker, index, key: markerKey(marker, index) });
+    }
+    return items;
+  }
+
+  function markerTimeLabel(marker) {
+    if (marker.occurred_at) return fmtLocalTime(marker.occurred_at).slice(0, 8);
+    return "t=" + fmtNumber(marker.replay_time, 1) + "с";
+  }
+
+  function shortReplayLabel(marker) {
+    const p = marker.payload || {};
+    switch (marker.event_type) {
+      case "shot":
+        return "выстрел" + (p.projectile_id !== undefined && p.projectile_id !== null ? " · снаряд " + p.projectile_id : "");
+      case "damage_dealt":
+        return "урон " + (p.damage ?? "?") + " · " + (p.victim ?? "?") + " · HP " + (p.hp_before ?? "?") + "→" + (p.hp_after ?? "?");
+      case "damage_received":
+        return "получен урон " + (p.damage ?? "?") + " · " + (p.attacker ?? "?") + " · HP " + (p.hp_before ?? "?") + "→" + (p.hp_after ?? "?");
+      case "damage_self":
+        return "урон своей машине " + (p.damage ?? "?");
+      case "kill":
+        return "уничтожил: " + (p.victim ?? "?");
+      case "assisted_kill":
+        return "помощь в уничтожении: " + (p.victim ?? "?") + " (уничтожил " + (p.killer ?? "?") + ")";
+      case "vehicle_destroyed":
+        return "машина игрока уничтожена · " + (p.killer ?? "?") + (p.assistant ? " (помощь: " + p.assistant + ")" : "");
+      default:
+        return String(marker.event_type || "?");
+    }
+  }
+
+  function shortMarkerLabel(marker) {
+    if (marker.source === "post_battle_replay") return shortReplayLabel(marker);
+    const p = marker.payload || {};
+    switch (marker.event_type) {
+      case "module_damaged":
+        return "модуль " + (p.module ?? "?") + " повреждён (ур. " + (p.module_level ?? "?") + ", атрибуция unknown)";
+      case "module_destroyed":
+        return "модуль " + (p.module ?? "?") + " уничтожен (ур. " + (p.module_level ?? "?") + ", атрибуция unknown)";
+      case "self_vehicle_left_world":
+        return "техника игрока покинула мир · причина unknown";
+      case "self_vehicle_id":
+        return "entity id игрока = " + (p.vehicle_id ?? "?");
+      case "self_vehicle_identity_begin":
+        return "начато определение entity id";
+      case "battle_state":
+        return "состояние боя: " + (p.state ?? "?");
+      case "replay_recording_started":
+        return "начата запись реплея";
+      case "replay_recording_stopped":
+        return "запись реплея остановлена";
+      case "battle_started":
+        return "бой начат · карта " + (p.map ?? "?");
+      case "battle_created":
+        return "бой создан · режим " + (p.mode ?? "?");
+      case "vehicle_left_world":
+        return "entity " + (p.vehicle_id ?? "?") + " покинул мир";
+      case "client_shell_type_warning":
+        return "предупреждение о снаряде: " + (p.shell_type ?? "?");
+      case "vehicle_map_cleared":
+        return "карта техники очищена";
+      default:
+        return String(marker.event_type || "?") + " · " + summarizeEvent(marker);
+    }
+  }
+
+  function markerInfoText(marker) {
+    const lines = [];
+    const timeBits = ["t = " + fmtNumber(marker.replay_time, 1) + " с (шкала записи реплея)"];
+    if (marker.occurred_at) timeBits.push(fmtLocalTime(marker.occurred_at) + " местное (" + zoneLabel() + ")");
+    lines.push("[" + timeBits.join(" · ") + "]");
+    lines.push(shortMarkerLabel(marker));
+    if (marker.source === "post_battle_replay") {
+      const p = marker.payload || {};
+      if (marker.event_type === "shot" && p.speed !== undefined) {
+        lines.push(
+          "скорость снаряда: " + fmtNumber(p.speed, 1) + " м/с" +
+          (Array.isArray(p.origin) ? " · origin " + p.origin.map((v) => fmtNumber(v, 2)).join(" / ") : "")
+        );
+      }
+      if (["damage_dealt", "damage_received", "damage_self"].includes(marker.event_type)) {
+        const extra = [];
+        if (p.kind) extra.push("тип: " + p.kind);
+        if (p.synthetic) extra.push("synthetic=true");
+        if (p.estimated) extra.push("estimated=true");
+        if (p.note) extra.push("примечание: " + p.note);
+        if (extra.length) lines.push(extra.join(" · "));
+      }
+    }
+    lines.push(
+      "позиция машины игрока в ближайшем кадре: X " + fmtNumber(marker.x, 1) +
+      " · Y " + fmtNumber(marker.y, 1) + " · Z " + fmtNumber(marker.z, 1) +
+      " м (кадр t = " + fmtNumber(marker.sample_time, 2) + " с, Δ " + fmtNumber(marker.delta_seconds, 2) + " с)"
+    );
+    if (marker.occurred_at) {
+      lines.push("время события: " + fmtLocalTime(marker.occurred_at) + " местное (" + zoneLabel() + ") · UTC " + marker.occurred_at);
+    }
+    lines.push(
+      (marker.source === "post_battle_replay"
+        ? "источник: декодированный реплей (после боя)"
+        : "источник: лог боя (live-наблюдение)") +
+      " · provenance: " + (marker.provenance || "—")
+    );
+    if (marker.note) lines.push(marker.note);
+    return lines.join("\n");
+  }
+
+  function updateMovementSelected() {
+    const element = byId("mv-selected");
+    if (!element) return;
+    const payload = app.movement.payload;
+    if (!payload) {
+      element.textContent = "Трек появится после боя: наведите курсор на маркер или выберите событие в списке.";
+      return;
+    }
+    const targetId = app.movement.hoverMarkerId || app.movement.selectedMarkerId;
+    if (!targetId) {
+      element.textContent = "Наведите курсор на маркер на квадрате или выберите событие в списке.";
+      return;
+    }
+    const markers = Array.isArray(payload.event_markers) ? payload.event_markers : [];
+    let found = null;
+    for (let index = 0; index < markers.length; index++) {
+      if (markerKey(markers[index], index) === targetId) { found = markers[index]; break; }
+    }
+    element.textContent = found ? markerInfoText(found) : "Наведите курсор на маркер на квадрате или выберите событие в списке.";
+  }
+
+  function updateMarkerSelectionClasses() {
+    const listElement = byId("mv-event-list");
+    if (!listElement) return;
+    const activeId = app.movement.hoverMarkerId || app.movement.selectedMarkerId;
+    for (const child of listElement.children) {
+      child.classList.toggle("selected", child.dataset.markerId === activeId);
+    }
+  }
+
+  function renderMarkerList() {
+    const payload = app.movement.payload;
+    const listElement = byId("mv-event-list");
+    const countElement = byId("mv-event-count");
+    if (!listElement || !payload) return;
+    const allMarkers = Array.isArray(payload.event_markers) ? payload.event_markers : [];
+    const items = visibleMarkers();
+    listElement.replaceChildren();
+    countElement.textContent = "· " + items.length + " из " + allMarkers.length + " (по фильтру)";
+    const fragment = document.createDocumentFragment();
+    for (const item of items) {
+      const marker = item.marker;
+      const button = node("button", "mv-event-item");
+      button.type = "button";
+      button.dataset.markerId = item.key;
+      if (app.movement.selectedMarkerId === item.key) button.classList.add("selected");
+      const dot = node("span", "mv-event-dot cat-" + (marker.category || "other"));
+      const time = node("span", "mv-event-time", markerTimeLabel(marker));
+      const label = node("span", "mv-event-label", shortMarkerLabel(marker));
+      button.append(dot, time, label);
+      button.title = markerInfoText(marker);
+      button.addEventListener("mouseenter", () => {
+        app.movement.hoverMarkerId = item.key;
+        updateMovementSelected();
+        updateMarkerSelectionClasses();
+        drawMovementCanvas();
+      });
+      button.addEventListener("mouseleave", () => {
+        if (app.movement.hoverMarkerId === item.key) {
+          app.movement.hoverMarkerId = null;
+          updateMovementSelected();
+          updateMarkerSelectionClasses();
+          drawMovementCanvas();
+        }
+      });
+      button.addEventListener("click", () => selectMarker(item.key, marker));
+      fragment.appendChild(button);
+    }
+    listElement.appendChild(fragment);
+  }
+
+  function selectMarker(key, marker) {
+    const mv = app.movement;
+    mv.selectedMarkerId = key;
+    stopMovementPlayback();
+    const payload = mv.payload;
+    if (payload && payload.track && Array.isArray(payload.track.points)) {
+      const points = payload.track.points;
+      const target = typeof marker.sample_time === "number" ? marker.sample_time : null;
+      if (target !== null) {
+        let best = 0;
+        let bestDiff = Infinity;
+        for (let index = 0; index < points.length; index++) {
+          const diff = Math.abs(points[index][0] - target);
+          if (diff < bestDiff) { bestDiff = diff; best = index; }
+        }
+        mv.frame = best;
+      }
+      updateMovementReadout();
+      drawMovementCanvas();
+    }
+    updateMovementSelected();
+    updateMarkerSelectionClasses();
+    const listElement = byId("mv-event-list");
+    if (listElement) {
+      for (const child of listElement.children) {
+        if (child.dataset.markerId === key && typeof child.scrollIntoView === "function") {
+          child.scrollIntoView({ block: "nearest" });
+          break;
+        }
+      }
+    }
+  }
+
+  function stopMovementPlayback() {
+    const mv = app.movement;
+    mv.playing = null;
+    if (mv.raf !== null) {
+      cancelAnimationFrame(mv.raf);
+      mv.raf = null;
+    }
+    const button = byId("mv-play");
+    if (button) button.textContent = "▶ Воспроизвести (×4)";
+  }
+
+  function startMovementPlayback() {
+    const mv = app.movement;
+    const payload = mv.payload;
+    if (!payload || !payload.track || !Array.isArray(payload.track.points) || payload.track.points.length < 2) return;
+    const points = payload.track.points;
+    if (mv.frame >= points.length - 1) mv.frame = 0;
+    mv.playing = { time: points[mv.frame][0], lastTs: null };
+    const button = byId("mv-play");
+    if (button) button.textContent = "⏸ Пауза";
+    const step = (timestamp) => {
+      if (!mv.playing) return;
+      const currentPayload = mv.payload;
+      if (!currentPayload || !currentPayload.track) { stopMovementPlayback(); return; }
+      const frames = currentPayload.track.points;
+      if (mv.playing.lastTs === null) mv.playing.lastTs = timestamp;
+      const delta = Math.max(0, (timestamp - mv.playing.lastTs) / 1000);
+      mv.playing.lastTs = timestamp;
+      mv.playing.time += delta * 4;
+      let index = mv.frame;
+      while (index + 1 < frames.length && frames[index + 1][0] <= mv.playing.time) index++;
+      if (index !== mv.frame) {
+        mv.frame = index;
+        updateMovementReadout();
+        drawMovementCanvas();
+      }
+      if (index >= frames.length - 1) { stopMovementPlayback(); return; }
+      mv.raf = requestAnimationFrame(step);
+    };
+    mv.raf = requestAnimationFrame(step);
+  }
+
+  function toggleMovementPlayback() {
+    if (app.movement.playing) stopMovementPlayback();
+    else startMovementPlayback();
+  }
+
+  function niceStep(span, target = 5) {
+    const safe = Number.isFinite(span) && span > 0 ? span : 1;
+    const raw = safe / target;
+    const power = Math.pow(10, Math.floor(Math.log10(raw || 1)));
+    const fraction = raw / power;
+    const nice = fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10;
+    return nice * power;
+  }
+
+  function fmtTick(value, step) {
+    const decimals = step >= 1 ? 0 : Math.min(3, Math.max(0, Math.ceil(-Math.log10(step) - 1e-9)));
+    return Number(value).toFixed(decimals);
+  }
+
+  function canvasMetrics(canvas) {
+    const rect = canvas.getBoundingClientRect();
+    const width = Math.max(1, rect.width || 1);
+    const height = Math.max(1, rect.height || 1);
+    const dpr = window.devicePixelRatio || 1;
+    const backingWidth = Math.max(1, Math.round(width * dpr));
+    const backingHeight = Math.max(1, Math.round(height * dpr));
+    if (canvas.width !== backingWidth || canvas.height !== backingHeight) {
+      canvas.width = backingWidth;
+      canvas.height = backingHeight;
+    }
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, width, height };
+  }
+
+  function drawPlaceholderGrid(ctx, width, height) {
+    const pad = Math.max(12, Math.min(width, height) * 0.05);
+    const size = Math.max(20, Math.min(width, height) - pad * 2);
+    const left = (width - size) / 2;
+    const top = (height - size) / 2;
+    const cells = 8;
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(37, 52, 84, 0.6)";
+    ctx.beginPath();
+    for (let index = 0; index <= cells; index++) {
+      const offset = (size * index) / cells;
+      ctx.moveTo(Math.round(left + offset) + 0.5, top);
+      ctx.lineTo(Math.round(left + offset) + 0.5, top + size);
+      ctx.moveTo(left, Math.round(top + offset) + 0.5);
+      ctx.lineTo(left + size, Math.round(top + offset) + 0.5);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(37, 52, 84, 0.95)";
+    ctx.strokeRect(left + 0.5, top + 0.5, size - 1, size - 1);
+  }
+
+  function worldToCanvas(view, x, z) {
+    return {
+      x: view.cx + (x - view.centerX) * view.scale,
+      y: view.cy - (z - view.centerZ) * view.scale,
+    };
+  }
+
+  function drawMovementCanvas() {
+    const canvas = byId("mv-canvas");
+    if (!canvas) return;
+    const { ctx, width, height } = canvasMetrics(canvas);
+    const mv = app.movement;
+    const payload = mv.payload;
+    postMinimapTelemetry();
+    ctx.clearRect(0, 0, width, height);
+    ctx.fillStyle = "#0a1020";
+    ctx.fillRect(0, 0, width, height);
+    if (!payload || payload.status !== "ready" || !payload.track || !Array.isArray(payload.track.points) || !payload.track.points.length) {
+      drawPlaceholderGrid(ctx, width, height);
+      mv.view = null;
+      return;
+    }
+    const points = payload.track.points;
+    const bounds = payload.track.bounds || {};
+    let minX = Number(bounds.min_x);
+    let maxX = Number(bounds.max_x);
+    let minZ = Number(bounds.min_z);
+    let maxZ = Number(bounds.max_z);
+    if (![minX, maxX, minZ, maxZ].every(Number.isFinite)) {
+      minX = Math.min(...points.map((p) => p[1]));
+      maxX = Math.max(...points.map((p) => p[1]));
+      minZ = Math.min(...points.map((p) => p[3]));
+      maxZ = Math.max(...points.map((p) => p[3]));
+    }
+    if (maxX - minX < 1) { maxX += 0.5; minX -= 0.5; }
+    if (maxZ - minZ < 1) { maxZ += 0.5; minZ -= 0.5; }
+
+    const leftPad = 44;
+    const rightPad = 14;
+    const topPad = 14;
+    const bottomPad = 30;
+    const side = Math.max(60, Math.min(width - leftPad - rightPad, height - topPad - bottomPad));
+    const plotLeft = leftPad + Math.max(0, (width - leftPad - rightPad - side) / 2);
+    const plotTop = topPad + Math.max(0, (height - topPad - bottomPad - side) / 2);
+    const span = Math.max(maxX - minX, maxZ - minZ, 1) * 1.06;
+    const scale = side / span;
+    const centerX = (minX + maxX) / 2;
+    const centerZ = (minZ + maxZ) / 2;
+    const cx = plotLeft + side / 2;
+    const cy = plotTop + side / 2;
+    const toX = (x) => cx + (x - centerX) * scale;
+    const toY = (z) => cy - (z - centerZ) * scale;
+    mv.view = { plotLeft, plotTop, side, scale, centerX, centerZ, cx, cy };
+
+    const step = niceStep(side / scale, 5);
+    const halfSpan = side / (2 * scale);
+    const xStart = Math.ceil((centerX - halfSpan) / step) * step;
+    const xEnd = centerX + halfSpan;
+    const zStart = Math.ceil((centerZ - halfSpan) / step) * step;
+    const zEnd = centerZ + halfSpan;
+    const xTicks = [];
+    for (let value = xStart, guard = 0; value <= xEnd + step * 1e-6 && guard < 40; value += step, guard++) {
+      xTicks.push(Math.abs(value) < step * 1e-6 ? 0 : value);
+    }
+    const zTicks = [];
+    for (let value = zStart, guard = 0; value <= zEnd + step * 1e-6 && guard < 40; value += step, guard++) {
+      zTicks.push(Math.abs(value) < step * 1e-6 ? 0 : value);
+    }
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(plotLeft, plotTop, side, side);
+    ctx.clip();
+    ctx.lineWidth = 1;
+    for (const tick of xTicks) {
+      const x = Math.round(toX(tick)) + 0.5;
+      ctx.strokeStyle = tick === 0 ? "rgba(76, 201, 240, 0.22)" : "rgba(37, 52, 84, 0.62)";
+      ctx.beginPath();
+      ctx.moveTo(x, plotTop);
+      ctx.lineTo(x, plotTop + side);
+      ctx.stroke();
+    }
+    for (const tick of zTicks) {
+      const y = Math.round(toY(tick)) + 0.5;
+      ctx.strokeStyle = tick === 0 ? "rgba(76, 201, 240, 0.22)" : "rgba(37, 52, 84, 0.62)";
+      ctx.beginPath();
+      ctx.moveTo(plotLeft, y);
+      ctx.lineTo(plotLeft + side, y);
+      ctx.stroke();
+    }
+
+    ctx.beginPath();
+    for (let index = 0; index < points.length; index++) {
+      const point = points[index];
+      const x = toX(point[1]);
+      const y = toY(point[3]);
+      if (index === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "rgba(76, 141, 255, 0.18)";
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    ctx.strokeStyle = "#4c8dff";
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.strokeStyle = "#253454";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(plotLeft + 0.5, plotTop + 0.5, side - 1, side - 1);
+    ctx.font = '10px "Cascadia Mono", Consolas, monospace';
+    ctx.fillStyle = "#64718f";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    for (const tick of xTicks) {
+      const x = toX(tick);
+      if (x < plotLeft - 1 || x > plotLeft + side + 1) continue;
+      ctx.fillText(fmtTick(tick, step), x, plotTop + side + 6);
+    }
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    for (const tick of zTicks) {
+      const y = toY(tick);
+      if (y < plotTop - 1 || y > plotTop + side + 1) continue;
+      ctx.fillText(fmtTick(tick, step), plotLeft - 6, y);
+    }
+    ctx.fillStyle = "rgba(139, 153, 184, 0.75)";
+    ctx.font = '10.5px "Segoe UI", sans-serif';
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillText("Z ↑", plotLeft + 6, plotTop + 5);
+    ctx.textAlign = "right";
+    ctx.textBaseline = "bottom";
+    ctx.fillText("X →", plotLeft + side - 5, plotTop + side - 4);
+
+    // Markers: draw in category order so battle events stay on top.
+    const order = { other: 0, log: 1, self: 2, battle: 3 };
+    const items = visibleMarkers();
+    items.sort((a, b) => (order[a.marker.category] ?? 0) - (order[b.marker.category] ?? 0));
+    for (const item of items) {
+      const marker = item.marker;
+      if (typeof marker.x !== "number" || typeof marker.z !== "number") continue;
+      const x = toX(marker.x);
+      const y = toY(marker.z);
+      if (x < plotLeft - 2 || x > plotLeft + side + 2 || y < plotTop - 2 || y > plotTop + side + 2) continue;
+      const category = marker.category || "other";
+      const radius = category === "battle" ? 3.3 : category === "self" ? 3.6 : category === "log" ? 2.9 : 2.6;
+      const isSelected = item.key === mv.selectedMarkerId;
+      const isHover = item.key === mv.hoverMarkerId;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = MV_COLORS[category] || MV_COLORS.other;
+      ctx.globalAlpha = category === "other" ? 0.62 : 0.92;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = "rgba(8, 12, 24, 0.9)";
+      ctx.stroke();
+      if (isSelected) {
+        ctx.beginPath();
+        ctx.arc(x, y, radius + 5, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(76, 201, 240, 0.95)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+      if (isHover) {
+        ctx.beginPath();
+        ctx.arc(x, y, radius + 4, 0, Math.PI * 2);
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    }
+
+    const first = points[0];
+    const last = points[points.length - 1];
+    const startX = toX(first[1]);
+    const startY = toY(first[3]);
+    ctx.beginPath();
+    ctx.arc(startX, startY, 5, 0, Math.PI * 2);
+    ctx.fillStyle = "#3ddc97";
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "#081018";
+    ctx.stroke();
+    const endX = toX(last[1]);
+    const endY = toY(last[3]);
+    ctx.fillStyle = "#ff5d73";
+    ctx.fillRect(endX - 4.5, endY - 4.5, 9, 9);
+    ctx.strokeRect(endX - 4.5, endY - 4.5, 9, 9);
+
+    const frameIndex = Math.max(0, Math.min(points.length - 1, mv.frame));
+    const current = points[frameIndex];
+    const vehicleX = toX(current[1]);
+    const vehicleY = toY(current[3]);
+    ctx.beginPath();
+    ctx.arc(vehicleX, vehicleY, 6.8, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(76, 201, 240, 0.28)";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(vehicleX, vehicleY, 4.2, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#4cc9f0";
+    ctx.stroke();
+  }
+
+  function updateMovementReadout() {
+    const mv = app.movement;
+    const payload = mv.payload;
+    const coordsElement = byId("mv-coords");
+    const timeElement = byId("mv-time");
+    const frameElement = byId("mv-frame");
+    const slider = byId("mv-slider");
+    if (!coordsElement || !timeElement || !frameElement) return;
+    if (!payload || payload.status !== "ready" || !payload.track || !Array.isArray(payload.track.points) || !payload.track.points.length) {
+      coordsElement.textContent = "—";
+      timeElement.textContent = "—";
+      timeElement.title = "";
+      frameElement.textContent = "0 / 0";
+      if (slider) { slider.max = "0"; slider.value = "0"; }
+      return;
+    }
+    const points = payload.track.points;
+    const index = Math.max(0, Math.min(points.length - 1, Math.round(mv.frame) || 0));
+    mv.frame = index;
+    const point = points[index];
+    coordsElement.textContent = "X " + fmtNumber(point[1], 1) + " · Y " + fmtNumber(point[2], 1) + " · Z " + fmtNumber(point[3], 1);
+    let timeText = "t = " + fmtNumber(point[0], 2) + " с";
+    let timeTitle = "Время по шкале записи реплея (секунды от StartRecording), без интерполяции.";
+    const origin = payload.time_alignment && typeof payload.time_alignment.origin_epoch === "number"
+      ? payload.time_alignment.origin_epoch
+      : null;
+    if (origin !== null) {
+      const date = new Date((origin + point[0]) * 1000);
+      if (!Number.isNaN(date.getTime())) {
+        timeText += " · " + fmtLocalTime(date.toISOString()).slice(0, 8) + " (" + zoneLabel(date) + ", derived)";
+        timeTitle += "\nМестное время: " + fmtLocalTime(date.toISOString()) + " (" + zoneLabel(date) + ")" +
+          "\nUTC: " + date.toISOString() +
+          "\nПривязка к местному времени производная (отметка начала записи реплея в логе).";
+      }
+    }
+    timeElement.textContent = timeText;
+    timeElement.title = timeTitle;
+    if (slider) {
+      slider.max = String(points.length - 1);
+      slider.value = String(index);
+    }
+    frameElement.textContent = (index + 1) + " / " + points.length;
+  }
+
+  function syncFilterButtons() {
+    document.querySelectorAll(".mv-filter").forEach((button) => {
+      const category = button.dataset.category;
+      button.classList.toggle("on", Boolean(app.movement.filters[category]));
+    });
+  }
+
+  function renderMovement() {
+    const mv = app.movement;
+    const status = mv.status || { status: "idle", battle_id: null, reason: null, provenance: "unavailable" };
+    const payload = mv.payload;
+    const hasTrack = Boolean(
+      payload && payload.status === "ready" && payload.track &&
+      Array.isArray(payload.track.points) && payload.track.points.length
+    );
+    const stateName = hasTrack ? "ready" : (status.status || "idle");
+    const badge = byId("mv-status-badge");
+    if (badge) {
+      badge.textContent = MV_STATUS_LABELS[stateName] || stateName;
+      badge.className = "phase-badge mv-status-" + stateName;
+    }
+    const provenanceElement = byId("mv-provenance");
+    if (provenanceElement) {
+      provenanceElement.textContent = "provenance: " + (
+        hasTrack && payload.provenance ? payload.provenance : (status.provenance || "unavailable")
+      );
+    }
+    const overlay = byId("mv-overlay");
+    const overlayTitle = byId("mv-overlay-title");
+    const overlayText = byId("mv-overlay-text");
+    const statusText = byId("mv-status-text");
+    const footnote = byId("mv-footnote");
+    if (overlay && overlayTitle && overlayText && statusText && footnote) {
+      if (hasTrack) {
+        overlay.hidden = true;
+        statusText.textContent =
+          "Трек машины игрока из реплея после боя: " + payload.track.point_count + " кадров, " +
+          fmtNumber(payload.track.first_time, 1) + "–" + fmtNumber(payload.track.last_time, 1) +
+          " с шкалы записи реплея. В реальном времени координаты в логе отсутствуют.";
+        footnote.textContent =
+          "Источник: декодированный реплей после боя (provenance: post_battle_replay_decoded). " +
+          "Кадры движения взяты из вывода декодера без интерполяции; время — секунды от StartRecording. " +
+          "События реплея — выстрелы, урон и уничтожения с участием машины игрока; позиции событий — ближайший кадр трека (derived). " +
+          "События лога привязаны к шкале реплея по отметкам StartRecording/StopRecording из лога (derived).";
+      } else {
+        overlay.hidden = false;
+        statusText.textContent = status.reason || (
+          stateName === "idle"
+            ? "Ожидание боя. Во время боя координаты движения недоступны; после боя трек появится из реплея."
+            : "Трек движения пока недоступен."
+        );
+        const battleLine = status.battle_id ? "\nБой: " + status.battle_id : "";
+        let title = "Координаты в реальном времени недоступны";
+        let text = "Игровой лог не содержит координат X/Y/Z. События боя идут в таблице ниже в реальном времени; трек движения появится в этом квадрате после окончания боя из реплея." + battleLine;
+        if (stateName === "idle") {
+          title = "Ожидание боя";
+          text = "Во время боя координаты движения в логе недоступны. После завершения боя здесь появится трек машины игрока из реплея.";
+        } else if (stateName === "pending" || stateName === "queued" || stateName === "decoding") {
+          title = "Постбоевой разбор реплея…";
+          text = (status.reason || "Ожидание реплея и разбора.") + battleLine;
+        } else if (stateName === "ready") {
+          title = "Загрузка трека…";
+          text = "Трек готов; загрузка кадров движения в квадрат." + battleLine;
+        } else if (stateName === "unavailable" || stateName === "error") {
+          title = "Трек движения недоступен";
+          text = (status.reason || "Реплей не разобран.") + battleLine;
+        }
+        overlayTitle.textContent = title;
+        overlayText.textContent = text;
+        footnote.textContent = "Игровой лог не содержит координат движения; live-позиции недоступны (provenance: unavailable). Ничего не дорисовывается и не интерполируется.";
+      }
+    }
+
+    const setText = (id, text) => {
+      const element = byId(id);
+      if (element) element.textContent = text;
+    };
+    if (hasTrack) {
+      const player = payload.player || {};
+      setText("mv-player", (player.nickname || "—") + " · " + (player.tank_name || "—"));
+      setText("mv-map", payload.map || "unknown");
+      setText("mv-points", String(payload.track.point_count));
+      setText("mv-length", fmtNumber(payload.track.planar_path_length_m, 1) + " м");
+    } else {
+      setText("mv-player", "—");
+      setText("mv-map", "—");
+      setText("mv-points", "—");
+      setText("mv-length", "—");
+    }
+    const controls = byId("mv-controls");
+    const filters = byId("mv-filters");
+    const legend = byId("mv-legend");
+    const listWrap = byId("mv-event-list-wrap");
+    if (controls) controls.hidden = !hasTrack;
+    if (filters) filters.hidden = !hasTrack;
+    if (legend) legend.hidden = !hasTrack;
+    if (listWrap) listWrap.hidden = !hasTrack;
+    syncFilterButtons();
+    updateMovementReadout();
+    if (hasTrack) {
+      const listKey = String(payload.generated_at || "") + "|" + JSON.stringify(mv.filters);
+      if (listKey !== mv.listKey) {
+        mv.listKey = listKey;
+        renderMarkerList();
+      } else {
+        updateMarkerSelectionClasses();
+      }
+    } else {
+      mv.listKey = "";
+      const listElement = byId("mv-event-list");
+      if (listElement) listElement.replaceChildren();
+      setText("mv-event-count", "");
+      if (mv.playing) stopMovementPlayback();
+    }
+    updateMovementSelected();
+    updateMinimapMap();
+    drawMovementCanvas();
+    postMinimapTelemetry();
+    if (minimapUi.available && minimapUi.loaded) { const overlay = byId("mv-overlay"); if (overlay) overlay.hidden = true; }
+  }
+
+  function movementStatusKey(status) {
+    if (!status || typeof status !== "object") return "none";
+    return [
+      status.battle_id ?? "",
+      status.status ?? "",
+      status.reason ?? "",
+      status.decoded_at ?? "",
+      status.started_at ?? "",
+      status.movement_file ?? "",
+      status.provenance ?? "",
+    ].join("|");
+  }
+
+  function resetMovementForBattle(battleId) {
+    const mv = app.movement;
+    stopMovementPlayback();
+    mv.payload = null;
+    mv.listKey = "";
+    mv.fetchedBattleId = null;
+    mv.fetching = false;
+    mv.frame = 0;
+    mv.hoverMarkerId = null;
+    mv.selectedMarkerId = null;
+    mv.battleId = battleId ?? null;
+    mv.view = null;
+  }
+
+  function applyMovementPayload(payload) {
+    if (!payload || typeof payload !== "object" || payload.status !== "ready" || !payload.track) return false;
+    const mv = app.movement;
+    const payloadBattle = payload.battle_id ?? null;
+    const changed = !mv.payload || mv.payload.battle_id !== payload.battle_id || mv.payload.generated_at !== payload.generated_at;
+    if (mv.battleId !== payloadBattle) resetMovementForBattle(payloadBattle);
+    mv.payload = payload;
+    mv.battleId = payloadBattle;
+    mv.fetchedBattleId = payloadBattle;
+    if (changed) {
+      stopMovementPlayback();
+      mv.frame = 0;
+      mv.hoverMarkerId = null;
+      mv.selectedMarkerId = null;
+      mv.listKey = "";
+    }
+    return changed;
+  }
+
+  function ensureMovementPayload() {
+    const mv = app.movement;
+    const status = mv.status;
+    if (!status || status.status !== "ready" || !status.battle_id) return;
+    if (mv.payload && mv.payload.battle_id === status.battle_id) return;
+    if (mv.fetching || mv.fetchedBattleId === status.battle_id) return;
+    mv.fetching = true;
+    const requestedBattle = status.battle_id;
+    fetch("/api/movement?battle_id=" + encodeURIComponent(requestedBattle), { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (!data) return;
+        if (data.status === "ready" && data.battle_id === requestedBattle) {
+          applyMovementPayload(data);
+          renderMovement();
+        } else {
+          mv.fetchedBattleId = requestedBattle;
+        }
+      })
+      .catch(() => { /* next poll tick retries */ })
+      .finally(() => { mv.fetching = false; });
+  }
+
+  function handleMovementStatus(status, options = {}) {
+    if (!status || typeof status !== "object") return;
+    const mv = app.movement;
+    const key = movementStatusKey(status);
+    const battleId = status.battle_id ?? null;
+    const battleChanged = battleId !== mv.battleId;
+    const changed = key !== mv.statusKey;
+    if (!battleChanged && !changed && !options.force) {
+      ensureMovementPayload();
+      return;
+    }
+    if (battleChanged) resetMovementForBattle(battleId);
+    mv.status = status;
+    mv.battleId = battleId;
+    mv.statusKey = key;
+    renderMovement();
+    if (status.status === "ready") ensureMovementPayload();
+  }
+
+  function applyMovementEvent(message) {
+    if (!message || typeof message !== "object") return;
+    const status = message.status || {};
+    const payload = message.payload || null;
+    if (payload && payload.status === "ready") applyMovementPayload(payload);
+    const mv = app.movement;
+    const key = movementStatusKey(status);
+    const battleId = status.battle_id ?? mv.battleId;
+    if (mv.battleId !== battleId && !(payload && payload.battle_id === battleId)) {
+      resetMovementForBattle(battleId);
+    }
+    mv.status = status;
+    mv.battleId = battleId;
+    mv.statusKey = key;
+    renderMovement();
+    if (status.status === "ready" && !mv.payload) ensureMovementPayload();
+  }
+
+  function markerAtCanvasPoint(clientX, clientY) {
+    const mv = app.movement;
+    const payload = mv.payload;
+    const view = mv.view;
+    const canvas = byId("mv-canvas");
+    if (!payload || !view || !canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    let best = null;
+    let bestDistance = 11;
+    for (const item of visibleMarkers()) {
+      const marker = item.marker;
+      if (typeof marker.x !== "number" || typeof marker.z !== "number") continue;
+      const point = worldToCanvas(view, marker.x, marker.z);
+      const distance = Math.hypot(point.x - x, point.y - y);
+      if (distance <= bestDistance) {
+        bestDistance = distance;
+        best = item;
+      }
+    }
+    return best;
+  }
+
+  function initMovementControls() {
+    const playButton = byId("mv-play");
+    if (playButton) playButton.addEventListener("click", toggleMovementPlayback);
+    const slider = byId("mv-slider");
+    if (slider) {
+      slider.addEventListener("input", () => {
+        stopMovementPlayback();
+        const payload = app.movement.payload;
+        if (!payload || !payload.track || !Array.isArray(payload.track.points)) return;
+        const value = parseInt(slider.value, 10);
+        app.movement.frame = Math.max(0, Math.min(payload.track.points.length - 1, Number.isFinite(value) ? value : 0));
+        updateMovementReadout();
+        drawMovementCanvas();
+      });
+    }
+    document.querySelectorAll(".mv-filter").forEach((button) => {
+      button.addEventListener("click", () => {
+        const category = button.dataset.category;
+        const filters = app.movement.filters;
+        filters[category] = !filters[category];
+        button.classList.toggle("on", Boolean(filters[category]));
+        app.movement.listKey = "";
+        if (app.movement.payload) {
+          renderMarkerList();
+          const visible = visibleMarkers();
+          if (app.movement.hoverMarkerId && !visible.some((item) => item.key === app.movement.hoverMarkerId)) {
+            app.movement.hoverMarkerId = null;
+          }
+          if (app.movement.selectedMarkerId && !visible.some((item) => item.key === app.movement.selectedMarkerId)) {
+            app.movement.selectedMarkerId = null;
+          }
+          updateMarkerSelectionClasses();
+        }
+        updateMovementSelected();
+        drawMovementCanvas();
+      });
+    });
+    const canvas = byId("mv-canvas");
+    if (canvas) {
+      canvas.addEventListener("mousemove", (event) => {
+        const hit = markerAtCanvasPoint(event.clientX, event.clientY);
+        const nextId = hit ? hit.key : null;
+        if (nextId !== app.movement.hoverMarkerId) {
+          app.movement.hoverMarkerId = nextId;
+          canvas.style.cursor = nextId ? "pointer" : "default";
+          updateMovementSelected();
+          updateMarkerSelectionClasses();
+          drawMovementCanvas();
+        }
+      });
+      canvas.addEventListener("mouseleave", () => {
+        if (app.movement.hoverMarkerId) {
+          app.movement.hoverMarkerId = null;
+          canvas.style.cursor = "default";
+          updateMovementSelected();
+          updateMarkerSelectionClasses();
+          drawMovementCanvas();
+        }
+      });
+      canvas.addEventListener("click", (event) => {
+        const hit = markerAtCanvasPoint(event.clientX, event.clientY);
+        if (hit) selectMarker(hit.key, hit.marker);
+      });
+    }
+    window.addEventListener("resize", () => drawMovementCanvas());
+    const square = byId("mv-square");
+    if (square && typeof ResizeObserver !== "undefined") {
+      const observer = new ResizeObserver(() => drawMovementCanvas());
+      observer.observe(square);
+    }
+  }
+
+  function applyState(update) {
+    if (!update || typeof update !== "object") return;
+    app.data = update;
+    const run = update.run || {};
+    byId("run-line").textContent = (run.run_id || "—") + " · " + (run.source_log || "—");
+    byId("run-line").title = (run.run_dir || "") + (run.source_log ? "\n" + run.source_log : "");
+    renderBattle(update);
+    renderActivity(update);
+    renderLatency(update);
+    handleMovementStatus(update.movement);
+    updateMinimapMap();
+    postMinimapTelemetry();
+    handleLiveReplayStatus(update.live_replay);
+  }
+
+  function summarizeEvent(event) {
+    const p = event.payload || {};
+    switch (event.event_type) {
+      case "battle_created":
+        return "mode=" + (p.mode ?? "unknown") + (p.state ? " · " + p.state : "");
+      case "battle_started":
+        return "map=" + (p.map ?? "unknown");
+      case "battle_state":
+        return "state=" + (p.state ?? "unknown");
+      case "game_mode":
+        return "mode=" + (p.mode ?? "unknown");
+      case "self_vehicle_id":
+        return "entity id=" + (p.vehicle_id ?? "—");
+      case "team_id":
+        return "team=" + (p.team_id ?? "—");
+      case "observer_mode":
+        return "observerMode=" + (p.observer_mode ?? "—");
+      case "replay_recording_started":
+        return "начата запись реплея";
+      case "replay_recording_stopped":
+        return "запись реплея остановлена";
+      case "module_damaged":
+      case "module_destroyed": {
+        const level = p.module_level ?? "?";
+        const attribution = p.attribution ?? "unknown";
+        return (p.module ?? "?") + " · уровень " + level + " · " + event.event_type.replace("module_", "") + " · атрибуция " + attribution;
+      }
+      case "self_vehicle_left_world":
+        return "техника игрока покинула мир · причина unknown";
+      case "vehicle_left_world":
+        return "entity " + (p.vehicle_id ?? "?") + " · isPlayer=" + (p.is_player ?? "?");
+      case "vehicle_map_cleared":
+        return "size=" + (p.size ?? "—");
+      case "client_shell_type_warning":
+        return "shell=" + (p.shell_type ?? "?") + " (предупреждение, не выстрел)";
+      case "scene_load_started":
+        return "загрузка сцены началась";
+      case "scene_load_finished":
+        return "загрузка сцены завершена";
+      case "resources_preloaded":
+        return "ресурсы предзагружены";
+      case "avatar_became_player":
+        return "frame=" + (p.frame ?? "—");
+      case "avatar_became_non_player":
+        return "frame=" + (p.frame ?? "—");
+      case "self_vehicle_identity_begin":
+        return "начато определение entity id";
+      case "damage_stats_controller_entered":
+        return "контроллер статистики входа";
+      case "damage_stats_vehicle_left":
+        return "статистика: техника покинула мир";
+      case "damage_stats_controller_left":
+        return "контроллер статистики вышел";
+      default: {
+        const rest = {};
+        for (const [key, value] of Object.entries(p)) {
+          if (key === "date_inferred" || key === "level" || key === "tag") continue;
+          rest[key] = value;
+        }
+        const keys = Object.keys(rest);
+        return keys.length ? JSON.stringify(rest) : "—";
+      }
+    }
+  }
+
+  function updateFreshness() {
+    const element = byId("events-freshness");
+    if (!element) return;
+    if (!app.lastEventAt) {
+      element.textContent = "—";
+      return;
+    }
+    const seconds = Math.max(0, (Date.now() - app.lastEventAt.getTime()) / 1000);
+    const local = fmtLocalTime(app.lastEventAt.toISOString());
+    let age;
+    if (seconds < 1.5) age = "только что";
+    else if (seconds < 120) age = Math.round(seconds) + " с назад";
+    else if (seconds < 7200) age = Math.round(seconds / 60) + " мин назад";
+    else age = fmtLocalTime(app.lastEventAt.toISOString());
+    element.textContent = age + " (" + local + ")";
+  }
+
+  function insertEventRow(entry) {
+    const body = byId("events-body");
+    let index = 0;
+    if (entry.seq !== null) {
+      index = app.rows.length;
+      for (let i = 0; i < app.rows.length; i++) {
+        const other = app.rows[i].seq;
+        if (other === null || entry.seq > other) {
+          index = i;
+          break;
+        }
+      }
+    }
+    const before = index < app.rows.length ? app.rows[index].tr : null;
+    body.insertBefore(entry.tr, before);
+    body.insertBefore(entry.detailTr, before);
+    app.rows.splice(index, 0, entry);
+  }
+
+  function addEvent(event) {
+    if (!event || typeof event !== "object") return;
+    const seq = typeof event.seq === "number" ? event.seq : null;
+    if (seq !== null) {
+      // Events can arrive from SSE and the periodic catch-up poll in any
+      // order; deduplicate by seq and keep the table sorted newest first.
+      if (app.seenSeqs.has(seq)) return;
+      app.seenSeqs.add(seq);
+      app.lastSeq = Math.max(app.lastSeq, seq);
+    }
+    if (typeof event.ingest_delay_ms === "number") app.lastDelay = event.ingest_delay_ms;
+    const received = event.received_at ? new Date(event.received_at) : null;
+    if (received && !Number.isNaN(received.getTime())) {
+      if (!app.lastEventAt || received > app.lastEventAt) app.lastEventAt = received;
+    }
+
+    const tr = node("tr", "event-row" + (app.streamLive ? " new-row" : ""));
+    const timeTd = node("td", "time-cell", fmtLocalTime(event.occurred_at));
+    timeTd.title =
+      "местное (" + zoneLabel() + "): " + fmtLocalTime(event.occurred_at) +
+      "\nUTC: " + (event.occurred_at || "—") +
+      "\nполучено (" + zoneLabel() + "): " + fmtLocalTime(event.received_at) +
+      "\nполучено UTC: " + (event.received_at || "—");
+
+    const typeTd = node("td");
+    const badge = node("span", "event-badge", event.event_type || "?");
+    badge.dataset.event = event.event_type || "";
+    badge.title = "provenance: " + (event.provenance || "—") + " · delivery: " + (event.delivery || "—") + " · line: " + ((event.source && event.source.line_no) ?? "—");
+    typeTd.appendChild(badge);
+
+    const detailsTd = node("td", "details-cell", summarizeEvent(event));
+
+    const phaseTd = node("td");
+    phaseTd.appendChild(node("span", "phase-mini " + phaseClass(event.phase), event.phase || "—"));
+
+    const delayTd = node("td", "num delay-cell", fmtMs(event.ingest_delay_ms));
+    if (typeof event.ingest_delay_ms === "number") {
+      if (event.ingest_delay_ms > 250) delayTd.classList.add("very-slow");
+      else if (event.ingest_delay_ms > 50) delayTd.classList.add("slow");
+    }
+
+    tr.append(timeTd, typeTd, detailsTd, phaseTd, delayTd);
+
+    const detailTr = node("tr", "event-detail");
+    detailTr.hidden = true;
+    const detailTd = node("td");
+    detailTd.colSpan = 5;
+    detailTd.appendChild(node("pre", null, JSON.stringify(event, null, 2)));
+    detailTr.appendChild(detailTd);
+    tr.addEventListener("click", () => {
+      detailTr.hidden = !detailTr.hidden;
+      tr.classList.toggle("open", !detailTr.hidden);
+    });
+
+    insertEventRow({ seq, tr, detailTr });
+    while (app.rows.length > MAX_ROWS) {
+      const removed = app.rows.pop();
+      removed.tr.remove();
+      removed.detailTr.remove();
+      if (removed.seq !== null) app.seenSeqs.delete(removed.seq);
+    }
+    byId("events-empty").hidden = app.rows.length > 0;
+    byId("events-count").textContent = String(app.rows.length) + (app.rows.length >= MAX_ROWS ? "+" : "");
+    updateFreshness();
+    renderLatency(app.data || {});
+  }
+
+  async function syncState() {
+    if (app.syncingState) return;
+    app.syncingState = true;
+    try {
+      const response = await fetch("/api/state", { cache: "no-store" });
+      if (response.ok) applyState(await response.json());
+    } catch (error) {
+      /* SSE or the next poll tick retries */
+    } finally {
+      app.syncingState = false;
+    }
+  }
+
+  async function syncEvents() {
+    if (app.syncingEvents) return;
+    app.syncingEvents = true;
+    try {
+      const after = encodeURIComponent(app.lastSeq || 0);
+      const response = await fetch("/api/events?after=" + after + "&limit=2000", { cache: "no-store" });
+      if (!response.ok) return;
+      const payload = await response.json();
+      const events = Array.isArray(payload.events) ? payload.events : [];
+      for (const event of events) addEvent(event);
+      if (!events.length && typeof payload.seq === "number" && payload.seq > app.lastSeq) {
+        // History was trimmed past our cursor; skip ahead instead of
+        // re-requesting the same gap forever.
+        app.lastSeq = payload.seq;
+      }
+    } catch (error) {
+      /* SSE is primary; the next poll tick retries */
+    } finally {
+      app.syncingEvents = false;
+    }
+  }
+
+  function connectStream() {
+    const source = new EventSource("/api/stream?after=" + encodeURIComponent(app.lastSeq || 0));
+    source.addEventListener("state", (message) => {
+      try { applyState(JSON.parse(message.data)); } catch (error) { /* ignore malformed frame */ }
+    });
+    source.addEventListener("event", (message) => {
+      try {
+        const event = JSON.parse(message.data);
+        if (typeof event.seq === "number" && event.seq > app.lastSeq + 1) {
+          syncEvents();
+        }
+        addEvent(event);
+      } catch (error) { /* ignore malformed frame */ }
+    });
+    source.addEventListener("snapshot", (message) => {
+      try {
+        const snapshot = JSON.parse(message.data);
+        if (app.data) {
+          app.data.latest_snapshot = snapshot;
+        }
+      } catch (error) { /* ignore malformed frame */ }
+    });
+    source.addEventListener("movement", (message) => {
+      try { applyMovementEvent(JSON.parse(message.data)); } catch (error) { /* ignore malformed frame */ }
+    });
+    source.addEventListener("live_replay", (message) => {
+      try { applyLiveReplayEvent(JSON.parse(message.data)); } catch (error) { /* ignore malformed frame */ }
+    });
+    source.addEventListener("live_positions", (message) => {
+      try { applyLivePositionsEvent(JSON.parse(message.data)); } catch (error) { /* ignore malformed frame */ }
+    });
+    source.onopen = () => {
+      app.streamLive = true;
+      setConnection("live", "LIVE");
+      syncEvents();
+      syncState();
+    };
+    source.onerror = () => {
+      app.streamLive = false;
+      setConnection("retry", "Переподключение…");
+    };
+  }
+
+  async function init() {
+    try {
+      const stateResponse = await fetch("/api/state", { cache: "no-store" });
+      if (!stateResponse.ok) throw new Error("state HTTP " + stateResponse.status);
+      applyState(await stateResponse.json());
+
+      const eventsResponse = await fetch("/api/events?limit=300", { cache: "no-store" });
+      if (!eventsResponse.ok) throw new Error("events HTTP " + eventsResponse.status);
+      const payload = await eventsResponse.json();
+      const events = Array.isArray(payload.events) ? payload.events : [];
+      for (const event of events) addEvent(event);
+      app.lastSeq = Math.max(
+        typeof payload.seq === "number" ? payload.seq : 0,
+        events.reduce((max, item) => Math.max(max, typeof item.seq === "number" ? item.seq : 0), 0)
+      );
+      byId("events-empty").hidden = app.rows.length > 0;
+      connectStream();
+    } catch (error) {
+      setConnection("error", "Нет соединения");
+      setTimeout(init, 1500);
+    }
+  }
+
+  function tickClock() {
+    const now = new Date();
+    byId("clock").textContent = fmtClock(now) + " · " + zoneLabel(now);
+    byId("clock").title = "местное время; UTC: " + now.toISOString().slice(11, 19);
+  }
+
+  const timeColumn = byId("time-column");
+  if (timeColumn) {
+    timeColumn.textContent = "Время (местное, " + zoneLabel() + ")";
+    timeColumn.title = "Время события в вашем часовом поясе; UTC и время получения — в подсказке и JSON.";
+  }
+  tickClock();
+  updateFreshness();
+  initLiveReplayControls();
+  initMovementControls();
+  setInterval(tickClock, 250);
+  setInterval(() => {
+    updateFreshness();
+    if (document.visibilityState === "visible") {
+      syncEvents();
+      if (!app.streamLive) syncState();
+      ensureMovementPayload();
+      ensureLiveReplayPayload();
+    }
+  }, 2000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      syncEvents();
+      syncState();
+      ensureMovementPayload();
+    }
+  });
+  init();
+})();
+</script>
+</body>
+</html>

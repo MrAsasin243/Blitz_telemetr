@@ -400,5 +400,11 @@
     "name": "rudnikiv2_02",
     "localName": "06_rudnikiv2_rd/06_rudnikiv2_rd.sc2",
     "name_ru": "Мраморные рудники. Город"
+  },
+  {
+    "id": 88,
+    "name": "rudnikiv2_03",
+    "localName": "06_rudnikiv2_rd/06_rudnikiv2_rd.sc2",
+    "name_ru": "Мраморные рудники. Центр"
   }
 ]

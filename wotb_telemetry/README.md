@@ -314,6 +314,21 @@ The live map reads only the currently growing `recording_<nickname>.tbreplay/dat
 
 The latest live payload is available at `/api/live-replay`; `/api/stream` sends a small `live_replay` notification and the browser fetches the newest payload separately. After finalization, a visibility-gated bundle is written to `battles/<battle_id>/live_replay/`.
 
+## Local HTML minimap integration
+
+The Live Replay panel can display the local HTML minimap library from
+`wotb_telemetry/minimaps/`. The map filename is derived from the registry
+`localName`: take the `.sc2` filename stem and append
+`_minimap_encounter.html` or `_minimap_supremacy.html`. Variants sharing the
+same `localName` therefore share the same geometry. The dashboard serves the
+HTML through `/minimaps/<filename>` and injects `minimap_bridge.js` into the
+served response only; files on disk are not modified.
+
+Use the `Режим карты` selector when the game log reports a generic `regular`
+mode. `regular` does not identify Encounter versus Supremacy and is deliberately
+not guessed. When the local file is absent or the mode is unknown, the existing
+X/Z coordinate view remains available as a diagnostic fallback.
+
 ## Live interface (real-time dashboard)
 
 Start the watcher with the local interface:

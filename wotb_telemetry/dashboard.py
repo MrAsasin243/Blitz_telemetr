@@ -27,7 +27,8 @@ from collections import OrderedDict, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
+from .minimap import MapRegistry, inject_minimap_bridge, safe_minimap_file
 
 from .util import iso_utc, utc_now
 
@@ -395,6 +396,53 @@ class _DashboardHandler(BaseHTTPRequestHandler):
         query = parse_qs(parsed.query)
         dashboard = self.dashboard
         hub = dashboard.hub
+        if path == "/api/minimap":
+            map_values = query.get("map", [])
+            mode_values = query.get("mode", [])
+            id_values = query.get("map_id", [])
+            result = dashboard.map_registry.resolve(
+                map_values[0] if map_values else None,
+                mode_values[0] if mode_values else None,
+                map_id=id_values[0] if id_values else None,
+            )
+            # Availability failures are valid resolver responses, not server errors.
+            self._send_json(200, result)
+            return
+        if path == "/minimap-bridge.js":
+            bridge_path = Path(__file__).with_name("minimap_bridge.js")
+            try:
+                bridge_bytes = bridge_path.read_bytes()
+            except OSError:
+                self._send_json(404, {"error": "bridge_missing", "reason": "Файл minimap_bridge.js не найден."})
+                return
+            self._send_bytes(
+                200,
+                "application/javascript; charset=utf-8",
+                bridge_bytes,
+                extra_headers={"Content-Security-Policy": "default-src 'self' data:; img-src 'self' data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'"},
+            )
+            return
+        if path.startswith("/minimaps/"):
+            filename = unquote(path[len("/minimaps/"):])
+            try:
+                minimap_path = safe_minimap_file(dashboard.minimap_dir, filename)
+                minimap_bytes = inject_minimap_bridge(minimap_path.read_bytes())
+            except FileNotFoundError:
+                self._send_json(404, {"error": "minimap_missing", "reason": "HTML-миникарта не найдена."})
+                return
+            except (ValueError, OSError) as exc:
+                self._send_json(400, {"error": "invalid_minimap_path", "reason": str(exc)})
+                return
+            self._send_bytes(
+                200,
+                "text/html; charset=utf-8",
+                minimap_bytes,
+                extra_headers={
+                    "Content-Security-Policy": "default-src 'self' data:; img-src 'self' data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'",
+                    "X-Frame-Options": "SAMEORIGIN",
+                },
+            )
+            return
         if path in ("/", "/index.html"):
             self._send_bytes(200, "text/html; charset=utf-8", dashboard.html_bytes)
             return
@@ -548,16 +596,34 @@ class LiveDashboard:
         port: int = 8765,
         open_browser: bool = True,
         html_path: Path | None = None,
+        minimap_dir: Path | str | None = None,
+        registry_path: Path | str | None = None,
+        map_registry_path: Path | None = None,
     ):
         self.host = host
         self.port = int(port)
         self.open_browser = bool(open_browser)
         self.hub = DashboardHub(run_dir=run_dir, source_log=source_log)
+        self.minimap_dir = (minimap_dir or Path(__file__).with_name("minimaps")).resolve()
+        registry_path = map_registry_path or Path(__file__).with_name("map_registry.json")
+        self.minimap_registry = MapRegistry(registry_path, self.minimap_dir)
+        self.minimap_bridge_path = Path(__file__).with_name("minimap_bridge.js")
+
         page = html_path or Path(__file__).with_name("dashboard.html")
         try:
             self.html_bytes = page.read_bytes()
         except OSError as exc:
             raise RuntimeError(f"dashboard page missing: {page}") from exc
+        self.minimap_dir = (
+            Path(minimap_dir) if minimap_dir is not None
+            else Path(__file__).with_name("minimaps")
+        )
+        self.minimap_dir.mkdir(parents=True, exist_ok=True)
+        self.registry_path = (
+            Path(registry_path) if registry_path is not None
+            else Path(__file__).with_name("map_registry.json")
+        )
+        self.map_registry = MapRegistry(self.registry_path, self.minimap_dir)
         self.server: _DashboardServer | None = None
         self._thread: threading.Thread | None = None
         self.url: str | None = None

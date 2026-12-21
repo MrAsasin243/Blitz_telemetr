@@ -243,6 +243,22 @@
     background: #0a1020; border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
   }
   #mv-canvas { display: block; width: 100%; height: 100%; }
+
+  #mv-minimap-frame {
+    position: absolute; inset: 0; z-index: 1;
+    width: 100%; height: 100%; border: 0; display: block;
+    background: #101316;
+  }
+  #mv-minimap-frame[hidden] { display: none; }
+  #mv-minimap-status {
+    position: absolute; z-index: 4; left: 8px; right: 8px; bottom: 8px;
+    padding: 6px 9px; border: 1px solid rgba(160,175,190,.25);
+    border-radius: 6px; background: rgba(8,12,16,.88);
+    color: #cbd1d5; font-size: 11px; line-height: 1.4;
+    pointer-events: none; text-align: center;
+  }
+  #mv-minimap-status[hidden] { display: none; }
+  #mv-overlay { z-index: 3; pointer-events: none; }
   .mv-overlay {
     position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
     justify-content: center; text-align: center; padding: 24px;
@@ -427,6 +443,20 @@
   .lr-map-controls button:focus-visible { outline: 2px solid #aeb6bf; outline-offset: 2px; }
   #lr-zoom-level { min-width: 56px; text-align: center; color: #b7bec7; font-variant-numeric: tabular-nums; }
 </style>
+
+<style id="lr-local-minimap-styles">
+  .lr-minimap-frame {
+    position: absolute; inset: 0; display: none; width: 100%; height: 100%;
+    border: 0; background: #080f1c; z-index: 3;
+  }
+  .lr-map-wrap.minimap-active .lr-minimap-frame { display: block; }
+  .lr-map-wrap.minimap-active #lr-canvas,
+  .lr-map-wrap.minimap-active #lr-marker-canvas,
+  .lr-map-wrap.minimap-active #lr-map-controls { display: none; }
+  .lr-map-wrap.minimap-active #lr-overlay { z-index: 5; }
+  .lr-map-status { color: var(--muted, #9299a3); font-size: 11px; }
+
+</style>
 </head>
 <body>
 <header class="topbar">
@@ -512,6 +542,7 @@
     </div>
     <div class="lr-layout">
       <div class="lr-map-wrap" id="lr-map-wrap">
+        <iframe id="lr-minimap-frame" class="lr-minimap-frame" title="Игровая миникарта" hidden></iframe>
         <canvas id="lr-canvas" width="720" height="720" aria-label="Live trajectories of visible tanks in X/Z coordinates"></canvas>
         <canvas id="lr-marker-canvas" width="720" height="720" aria-hidden="true"></canvas>
         <div class="lr-map-controls" id="lr-map-controls" role="group" aria-label="Управление масштабом карты">
@@ -532,6 +563,13 @@
           <select id="lr-tank-select" aria-label="Выбор траектории танка">
             <option value="all">Все видимые танки</option>
           </select>
+          <label for="lr-map-mode">Режим карты:</label>
+          <select id="lr-map-mode" aria-label="Режим игровой миникарты">
+            <option value="auto">Авто</option>
+            <option value="encounter">Встречный бой</option>
+            <option value="supremacy">Превосходство</option>
+          </select>
+          <span class="lr-map-status" id="lr-map-status">Ожидание карты</span>
         </div>
         <div class="lr-stats">
           <div class="lr-stat"><div class="lr-stat-label">Машин с треком</div><div class="lr-stat-value" id="lr-vehicles">—</div></div>
@@ -567,7 +605,16 @@
     <div class="mv-layout">
       <div class="mv-square-wrap">
         <div class="mv-square" id="mv-square">
-          <canvas id="mv-canvas" width="480" height="480" aria-label="Квадрат координат движения X/Z"></canvas>
+          <iframe
+            id="mv-minimap-frame"
+            title="Миникарта World of Tanks Blitz"
+            loading="eager"
+            sandbox="allow-scripts allow-same-origin allow-pointer-lock"
+            referrerpolicy="same-origin"
+            hidden
+          ></iframe>
+          <canvas id="mv-canvas" width="480" height="480" aria-label="Резервный график телеметрии при отсутствии миникарты"></canvas>
+          <div id="mv-minimap-status" role="status" aria-live="polite" hidden>Ожидание данных карты…</div>
           <div class="mv-overlay" id="mv-overlay">
             <div class="mv-overlay-title" id="mv-overlay-title">Ожидание боя</div>
             <div class="mv-overlay-text" id="mv-overlay-text">Во время боя координаты в логе недоступны; после завершения боя здесь появится трек машины игрока из реплея.</div>
@@ -666,6 +713,12 @@
       fetchedUpdatedAt: null,
       fetching: false,
       selectedEntity: "all",
+      hoveredEntity: null,
+      mapModeOverride: "auto",
+      minimapKey: "",
+      minimapResult: null,
+      minimapLoading: false,
+      minimapFrameReady: false,
       actionsKey: "",
       motion: Object.create(null),
       trailAnimations: Object.create(null),
@@ -702,6 +755,264 @@
   };
 
   const padNumber = (value, width = 2) => String(value).padStart(width, "0");
+
+
+  const minimapUi = {
+    requestKey: "",
+    failedKey: "",
+    filename: "",
+    loaded: false,
+    available: false,
+    sequence: 0,
+    battleId: null,
+    lastTelemetryKey: "",
+  };
+
+  function minimapBattleDetails() {
+    const payload = app.movement.payload;
+    const battleId = payload?.battle_id ?? app.movement.status?.battle_id ?? null;
+    const battles = [app.data?.active_battle, app.data?.last_battle].filter(Boolean);
+    const battle = battles.find((item) =>
+      battleId === null || String(item.battle_id) === String(battleId)
+    ) || null;
+    const fields = battle?.fields || {};
+    const map = payload?.map ?? fields.map?.value ?? null;
+    const mode = payload?.mode ?? fields.mode?.value ?? null;
+    return { battleId, map, mode };
+  }
+
+  function minimapStatus(message, visible = true) {
+    const status = byId("mv-minimap-status");
+    if (!status) return;
+    status.textContent = message || "";
+    status.hidden = !visible;
+  }
+
+  function clearMinimapFrame(reason) {
+    const frame = byId("mv-minimap-frame");
+    if (frame) {
+      frame.hidden = true;
+      if (frame.getAttribute("src") !== "about:blank") frame.src = "about:blank";
+    }
+    minimapUi.loaded = false;
+    minimapUi.available = false;
+    minimapUi.filename = "";
+    minimapUi.lastTelemetryKey = "";
+    minimapStatus(reason || "Миникарта недоступна.", Boolean(reason));
+  }
+
+  async function updateMinimapMap() {
+    const frame = byId("mv-minimap-frame");
+    if (!frame) return;
+    const details = minimapBattleDetails();
+    const battleChanged = details.battleId !== minimapUi.battleId;
+    if (battleChanged) {
+      minimapUi.battleId = details.battleId;
+      minimapUi.lastTelemetryKey = "";
+      postMinimapTelemetry();
+    }
+
+    if (details.map === null || details.map === "" || details.mode === null || details.mode === "") {
+      if (minimapUi.requestKey !== "" || minimapUi.available) {
+        minimapUi.requestKey = "";
+        minimapUi.failedKey = "";
+        minimapUi.sequence += 1;
+        clearMinimapFrame("Ожидание точного названия карты и режима боя из игровых данных.");
+      } else {
+        minimapStatus("Ожидание точного названия карты и режима боя из игровых данных.");
+      }
+      return;
+    }
+
+    const requestKey = String(details.map) + "|" + String(details.mode);
+    if (requestKey === minimapUi.requestKey) return;
+    minimapUi.requestKey = requestKey;
+    minimapUi.failedKey = "";
+    minimapUi.sequence += 1;
+    const sequence = minimapUi.sequence;
+    minimapUi.loaded = false;
+    minimapUi.available = false;
+    minimapUi.lastTelemetryKey = "";
+    frame.hidden = true;
+    frame.src = "about:blank";
+    minimapStatus("Поиск HTML-мини карты…");
+
+    try {
+      const params = new URLSearchParams({
+        map: String(details.map),
+        mode: String(details.mode),
+      });
+      const response = await fetch("/api/minimap?" + params.toString(), { cache: "no-store" });
+      const result = await response.json();
+      if (sequence !== minimapUi.sequence || requestKey !== minimapUi.requestKey) return;
+      if (!result || !result.available || !result.url) {
+        minimapUi.failedKey = requestKey;
+        clearMinimapFrame(result?.reason || "Для этой карты и режима миникарта не найдена.");
+        return;
+      }
+      minimapUi.filename = result.filename;
+      minimapUi.available = true;
+      frame.hidden = false;
+      minimapStatus("Загрузка " + (result.map_name_ru || result.map_name) + " · " + result.mode + "…");
+      frame.src = result.url;
+    } catch (error) {
+      if (sequence !== minimapUi.sequence) return;
+      minimapUi.failedKey = requestKey;
+      clearMinimapFrame("Не удалось получить справочник миникарт: " + String(error));
+    }
+  }
+
+  function postMinimapTelemetry(force = false) {
+    const frame = byId("mv-minimap-frame");
+    if (!frame || !minimapUi.available || !minimapUi.loaded || !frame.contentWindow) return;
+    const details = minimapBattleDetails();
+    const expectedKey = String(details.map ?? "") + "|" + String(details.mode ?? "");
+    if (expectedKey !== minimapUi.requestKey) return;
+    const mv = app.movement;
+    const payload = mv.payload;
+    let data = { kind: "none" };
+
+    if (isLivePayload(payload)) {
+      const tracks = Object.values(payload.tracks || {}).filter((track) =>
+        track && Array.isArray(track.segments)
+      ).map((track) => ({
+        entity_id: track.entity_id,
+        nickname: track.nickname,
+        relation: track.relation,
+        segments: track.segments.filter(Array.isArray),
+      }));
+      // Backend live coordinates are already gated. Positions are transferred
+      // only for explicitly exposed vehicles; hidden enemy positions are omitted.
+      const vehicles = (Array.isArray(payload.vehicles) ? payload.vehicles : [])
+        .filter((vehicle) => vehicle && vehicle.exposed === true && vehicle.position &&
+          Number.isFinite(vehicle.position.x) && Number.isFinite(vehicle.position.z))
+        .map((vehicle) => ({
+          entity_id: vehicle.entity_id,
+          nickname: vehicle.nickname,
+          relation: vehicle.relation,
+          position: { x: vehicle.position.x, z: vehicle.position.z },
+        }));
+      data = {
+        kind: "live",
+        tracks,
+        vehicles,
+        selectedVehicleId: mv.selectedVehicleId,
+        hoverVehicleId: mv.hoverVehicleId,
+      };
+    } else if (isPostPayload(payload) && payload.track && Array.isArray(payload.track.points)) {
+      const markers = visibleMarkers().map((entry) => {
+        const marker = entry.marker || {};
+        return {
+          marker_id: entry.key ?? marker.marker_id,
+          category: marker.category || "other",
+          x: marker.x,
+          z: marker.z,
+        };
+      }).filter((marker) => Number.isFinite(marker.x) && Number.isFinite(marker.z));
+      data = {
+        kind: "post",
+        points: payload.track.points,
+        frame: mv.frame,
+        markers,
+        selectedMarkerId: mv.selectedMarkerId,
+        hoverMarkerId: mv.hoverMarkerId,
+      };
+    }
+
+    const signature = [
+      payload?.battle_id ?? "",
+      payload?.generated_at ?? "",
+      data.kind,
+      data.kind === "post" ? data.frame : "",
+      data.kind === "post" ? data.markers.map((marker) => marker.marker_id).join(",") : "",
+      data.selectedVehicleId ?? "",
+      data.hoverVehicleId ?? "",
+      data.selectedMarkerId ?? "",
+      data.hoverMarkerId ?? "",
+    ].join("|");
+    if (!force && signature === minimapUi.lastTelemetryKey) return;
+    minimapUi.lastTelemetryKey = signature;
+    frame.contentWindow.postMessage({
+      type: "wotb:minimap:telemetry",
+      payload: data,
+    }, window.location.origin);
+  }
+
+  function handleMinimapInteraction(event) {
+    const frame = byId("mv-minimap-frame");
+    if (!frame || event.source !== frame.contentWindow || event.origin !== window.location.origin) return;
+    const message = event.data;
+    if (!message || message.type !== "wotb:minimap:interaction") return;
+    const mv = app.movement;
+    const item = message.item || {};
+
+    if (message.action === "hover-clear") {
+      mv.hoverVehicleId = null;
+      mv.hoverMarkerId = null;
+      if (isLivePayload(mv.payload)) updateLiveSelected(mv.payload);
+      else updateMarkerSelectionClasses();
+      updateMovementSelected();
+      postMinimapTelemetry(true);
+      return;
+    }
+
+    if (item.kind === "vehicle" && isLivePayload(mv.payload)) {
+      const id = item.vehicle?.entity_id ?? item.id;
+      if (message.action === "hover") {
+        mv.hoverVehicleId = id;
+        updateLiveSelected(mv.payload);
+      } else if (message.action === "select") {
+        mv.selectedVehicleId = String(mv.selectedVehicleId) === String(id) ? null : id;
+        updateLiveSelectionClasses();
+        updateLiveSelected(mv.payload);
+        updateLiveReadout(mv.payload);
+      }
+      updateMovementSelected();
+      postMinimapTelemetry(true);
+      return;
+    }
+
+    if (item.kind === "marker" && isPostPayload(mv.payload)) {
+      const match = visibleMarkers().find((entry) =>
+        String(entry.key) === String(item.id) ||
+        String(entry.marker?.marker_id) === String(item.marker?.marker_id)
+      );
+      if (!match) return;
+      if (message.action === "hover") {
+        mv.hoverMarkerId = match.key;
+        updateMovementSelected();
+        updateMarkerSelectionClasses();
+      } else if (message.action === "select") {
+        if (String(mv.selectedMarkerId) === String(match.key)) {
+          mv.selectedMarkerId = null;
+          updateMarkerSelectionClasses();
+          updateMovementSelected();
+        } else {
+          selectMarker(match.key, match.marker);
+        }
+      }
+      postMinimapTelemetry(true);
+    }
+  }
+
+  window.addEventListener("message", handleMinimapInteraction);
+  const minimapFrame = byId("mv-minimap-frame");
+  if (minimapFrame) {
+    minimapFrame.addEventListener("load", () => {
+      if (!minimapUi.filename || !minimapFrame.contentWindow) return;
+      try {
+        const expectedPath = "/minimaps/" + minimapUi.filename;
+        if (minimapFrame.contentWindow.location.pathname !== expectedPath) return;
+      } catch (_error) {
+        return;
+      }
+      minimapUi.loaded = true;
+      minimapStatus("", false);
+      const oldOverlay = byId("mv-overlay");
+      if (oldOverlay) oldOverlay.hidden = true;
+      postMinimapTelemetry(true);
+    });
+  }
 
   function zoneLabel(date = new Date()) {
     const offset = -date.getTimezoneOffset();
@@ -1414,6 +1725,155 @@
     byId("lr-action-count").textContent = total === undefined ? "" : "· " + total + " всего";
   }
 
+  function normalizeMinimapMode(value) {
+    const mode = String(value ?? "").trim().toLowerCase();
+    if (["encounter", "встречный бой"].includes(mode)) return "encounter";
+    if (["supremacy", "превосходство"].includes(mode)) return "supremacy";
+    // "regular" is a parent battle category, not a specific minimap mode.
+    return null;
+  }
+
+  function setMinimapStatus(message, error = false) {
+    const status = byId("lr-map-status");
+    if (!status) return;
+    status.textContent = message;
+    status.classList.toggle("error", Boolean(error));
+  }
+
+  function setMinimapActive(active) {
+    const wrap = byId("lr-map-wrap");
+    const frame = byId("lr-minimap-frame");
+    if (!wrap || !frame) return;
+    wrap.classList.toggle("minimap-active", Boolean(active));
+    frame.hidden = !active;
+  }
+
+  function minimapModeForPayload(payload) {
+    const live = app.liveReplay;
+    if (live.mapModeOverride !== "auto") return live.mapModeOverride;
+    return normalizeMinimapMode(
+      payload && (payload.arena_mode || payload.battle_type || payload.mode_detail || payload.mode)
+    );
+  }
+
+  function sendMinimapTelemetry() {
+    const live = app.liveReplay;
+    const frame = byId("lr-minimap-frame");
+    const payload = live.payload;
+    if (!frame || !frame.contentWindow || !live.minimapFrameReady || !payload) return;
+    const tracks = Object.values(payload.tracks || {}).filter(track => track && Number(track.point_count) > 0);
+    const vehicles = Array.isArray(live.fastPositions) ? live.fastPositions : (payload.vehicles || []);
+    const message = {
+      kind: "live",
+      tracks,
+      vehicles: vehicles.filter(vehicle => vehicle && vehicle.exposed !== false && vehicle.position),
+      selectedVehicleId: live.selectedEntity === "all" ? null : live.selectedEntity,
+      hoverVehicleId: live.hoveredEntity,
+    };
+    frame.contentWindow.postMessage({ type: "wotb:minimap:telemetry", payload: message }, window.location.origin);
+  }
+
+  async function ensureGameMinimap(force = false) {
+    const live = app.liveReplay;
+    const payload = live.payload;
+    const frame = byId("lr-minimap-frame");
+    if (!frame) return;
+    if (!payload || !payload.map) {
+      setMinimapActive(false);
+      setMinimapStatus("Название карты пока неизвестно");
+      return;
+    }
+    const mode = minimapModeForPayload(payload);
+    if (!mode) {
+      live.minimapKey = "";
+      live.minimapResult = null;
+      live.minimapFrameReady = false;
+      setMinimapActive(false);
+      const selector = byId("lr-map-mode");
+      if (selector && selector.value !== live.mapModeOverride) selector.value = live.mapModeOverride;
+      setMinimapStatus("Режим не определён: выберите встречный бой или превосходство", true);
+      return;
+    }
+    const mapName = String(payload.map);
+    const key = mapName + "|" + mode;
+    if (!force && live.minimapKey === key && live.minimapResult) {
+      if (live.minimapResult.available) {
+        setMinimapActive(true);
+        sendMinimapTelemetry();
+      }
+      return;
+    }
+    live.minimapKey = key;
+    if (live.minimapLoading) return;
+    live.minimapLoading = true;
+    live.minimapResult = null;
+    live.minimapFrameReady = false;
+    setMinimapActive(false);
+    setMinimapStatus("Поиск локальной миникарты…");
+    try {
+      const url = "/api/minimap?map=" + encodeURIComponent(mapName) + "&mode=" + encodeURIComponent(mode);
+      const response = await fetch(url, { cache: "no-store" });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const result = await response.json();
+      if (live.minimapKey !== key) return;
+      live.minimapResult = result;
+      if (!result.available || !result.url) {
+        setMinimapActive(false);
+        setMinimapStatus(result.reason || "Локальная миникарта не найдена", true);
+        return;
+      }
+      const target = result.url;
+      const currentPath = frame.getAttribute("src") || "";
+      if (currentPath !== target) {
+        frame.onload = () => {
+          if (live.minimapKey !== key) return;
+          live.minimapFrameReady = true;
+          setMinimapActive(true);
+          setMinimapStatus((result.map_name_ru || result.map_name || mapName) + " · " + mode);
+          sendMinimapTelemetry();
+        };
+        frame.onerror = () => {
+          live.minimapFrameReady = false;
+          setMinimapActive(false);
+          setMinimapStatus("Не удалось загрузить HTML миникарты", true);
+        };
+        frame.src = target;
+      } else {
+        live.minimapFrameReady = true;
+        setMinimapActive(true);
+        setMinimapStatus((result.map_name_ru || result.map_name || mapName) + " · " + mode);
+        sendMinimapTelemetry();
+      }
+    } catch (error) {
+      if (live.minimapKey === key) {
+        setMinimapActive(false);
+        setMinimapStatus("Ошибка загрузки миникарты: " + (error && error.message || error), true);
+      }
+    } finally {
+      live.minimapLoading = false;
+      // A newer battle/map/mode may have arrived while the previous lookup was in flight.
+      if (live.payload && live.minimapKey !== key) ensureGameMinimap(true);
+    }
+  }
+
+  function handleMinimapInteraction(event) {
+    const frame = byId("lr-minimap-frame");
+    if (!frame || event.source !== frame.contentWindow || event.origin !== window.location.origin) return;
+    const message = event.data;
+    if (!message || message.type !== "wotb:minimap:interaction") return;
+    const live = app.liveReplay;
+    if (message.action === "hover" && message.item && message.item.kind === "vehicle") {
+      live.hoveredEntity = String(message.item.id);
+    } else if (message.action === "hover-clear") {
+      live.hoveredEntity = null;
+    } else if (message.action === "select" && message.item && message.item.kind === "vehicle") {
+      live.selectedEntity = String(message.item.id);
+      const selector = byId("lr-tank-select");
+      if (selector) selector.value = live.selectedEntity;
+    }
+    sendMinimapTelemetry();
+  }
+
   function renderLiveReplay(drawMap = true) {
     const state = app.liveReplay.status || { status: "idle" };
     const payload = app.liveReplay.payload;
@@ -1476,6 +1936,8 @@
     current.battleId = payload.battle_id;
     current.payload = payload;
     current.fetchedUpdatedAt = (current.status && current.status.updated_at) || payload.generated_at;
+    ensureGameMinimap();
+    sendMinimapTelemetry();
     if (changed) current.actionsKey = "";
     return changed;
   }
@@ -1517,6 +1979,14 @@
       live.motion = Object.create(null);
       live.trailAnimations = Object.create(null);
       live.selectedEntity = "all";
+      live.mapModeOverride = "auto";
+      live.minimapKey = "";
+      live.minimapResult = null;
+      live.minimapFrameReady = false;
+      const modeControl = byId("lr-map-mode");
+      if (modeControl) modeControl.value = "auto";
+      setMinimapActive(false);
+      setMinimapStatus("Ожидание карты");
       live.actionsKey = "";
       live.fetchedUpdatedAt = null;
     }
@@ -1546,6 +2016,7 @@
     live.fastPositions = message.positions;
     live.fastPositionsPacket = packetCount;
     drawLiveVehicleOverlay();
+    sendMinimapTelemetry();
   }
 
   function initLiveReplayControls() {
@@ -1981,6 +2452,7 @@
     const { ctx, width, height } = canvasMetrics(canvas);
     const mv = app.movement;
     const payload = mv.payload;
+    postMinimapTelemetry();
     ctx.clearRect(0, 0, width, height);
     ctx.fillStyle = "#0a1020";
     ctx.fillRect(0, 0, width, height);
@@ -2336,7 +2808,10 @@
       if (mv.playing) stopMovementPlayback();
     }
     updateMovementSelected();
+    updateMinimapMap();
     drawMovementCanvas();
+    postMinimapTelemetry();
+    if (minimapUi.available && minimapUi.loaded) { const overlay = byId("mv-overlay"); if (overlay) overlay.hidden = true; }
   }
 
   function movementStatusKey(status) {
@@ -2551,6 +3026,8 @@
     renderActivity(update);
     renderLatency(update);
     handleMovementStatus(update.movement);
+    updateMinimapMap();
+    postMinimapTelemetry();
     handleLiveReplayStatus(update.live_replay);
   }
 
