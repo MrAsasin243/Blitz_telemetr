@@ -1,0 +1,149 @@
+{
+  "event_type": "framework_task",
+  "result": {
+    "calculate_files_checksum": {
+      "files": "class std::vector<class tb::FilePath,class std::allocator<class tb::FilePath> >"
+    },
+    "drag_and_drop": {
+      "action_time": "float",
+      "point_end": "class tb::Vector2",
+      "point_start": "class tb::Vector2",
+      "touch_id": "unsigned int"
+    },
+    "dump_profiling_and_get_filename": {
+      "folder_path": "class tb::FilePath",
+      "prefix": "class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >"
+    },
+    "enable_shader_compilation_stats_log": {},
+    "enter_char": {
+      "key": "int"
+    },
+    "enumerate_directory": {
+      "path": "class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >",
+      "recursive": "bool"
+    },
+    "get_child_control": {
+      "id": "class tb::FastName",
+      "parent_runtime_id": "unsigned int"
+    },
+    "get_control_by_path": {
+      "path": "class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >"
+    },
+    "get_control_by_runtime_id": {
+      "runtime_id": "unsigned int"
+    },
+    "get_controls_by_id": {
+      "id": "class tb::FastName",
+      "parent_id": "class tb::FastName"
+    },
+    "get_fps": {
+      "seconds": "int"
+    },
+    "get_gpu_family": {},
+    "get_lazy_container_size": {
+      "container_id": "class tb::FastName"
+    },
+    "get_lazy_control": {
+      "id": "class tb::FastName",
+      "index": "unsigned int",
+      "parent_id": "class tb::FastName"
+    },
+    "get_lazy_controls": {
+      "parent_id": "class tb::FastName"
+    },
+    "get_logger_info": {},
+    "get_performance_test_entities": {},
+    "get_profiler_data": {},
+    "get_render_stat": {},
+    "get_shader_compilation_stats": {},
+    "key_down": {
+      "key": "unsigned int"
+    },
+    "key_up": {
+      "key": "unsigned int"
+    },
+    "mouse_down": {
+      "button_id": "unsigned int",
+      "point": "class tb::Vector2"
+    },
+    "mouse_up": {
+      "button_id": "unsigned int",
+      "point": "class tb::Vector2"
+    },
+    "mouse_wheel": {
+      "delta": "class tb::Vector2",
+      "point": "class tb::Vector2"
+    },
+    "press_key": {
+      "key": "unsigned int"
+    },
+    "pull_file": {
+      "path": "class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >"
+    },
+    "push_files": {
+      "paths": "class std::vector<class tb::FilePath,class std::allocator<class tb::FilePath> >",
+      "sizes": "class std::vector<unsigned int,class std::allocator<unsigned int> >"
+    },
+    "reseed_random": {},
+    "reseed_random_one_seed": {
+      "one_seed": "unsigned int"
+    },
+    "scroll_to_control_by_path": {
+      "path": "class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >"
+    },
+    "scroll_to_control_by_runtime_id": {
+      "runtime_id": "unsigned int"
+    },
+    "scroll_to_lazy_control": {
+      "id": "class tb::FastName",
+      "index": "unsigned int",
+      "parent_id": "class tb::FastName"
+    },
+    "set_stress_rhi_pools_render_options": {},
+    "set_text_by_path": {
+      "path": "class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >",
+      "text": "class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >"
+    },
+    "set_text_by_runtime_id": {
+      "runtime_id": "unsigned int",
+      "text": "class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >"
+    },
+    "set_tracked_control_events": {
+      "events": "class std::vector<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >,class std::allocator<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > > >"
+    },
+    "set_ui_profiler_markers": {
+      "profiler_markers": "class std::vector<class tb::FastName,class std::allocator<class tb::FastName> >"
+    },
+    "start_profiling": {
+      "allowed_tags": "class std::vector<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >,class std::allocator<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > > >",
+      "reserve": "unsigned int"
+    },
+    "stop_profiling": {},
+    "system_back": {},
+    "take_screenshot": {
+      "folder_path": "class tb::FilePath",
+      "prefix": "class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >"
+    },
+    "touch_down": {
+      "point": "class tb::Vector2",
+      "touch_id": "unsigned int"
+    },
+    "touch_move": {
+      "point": "class tb::Vector2",
+      "touch_id": "unsigned int"
+    },
+    "touch_up": {
+      "touch_id": "unsigned int"
+    },
+    "track_cursor": {
+      "value": "bool"
+    },
+    "track_input_events": {
+      "value": "bool"
+    },
+    "wait": {
+      "frames": "unsigned int"
+    }
+  },
+  "task": "help"
+}
