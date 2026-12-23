@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#101513" />
+    <title>Tank Agent Lab</title>
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark">T</div>
+          <div>
+            <div class="brand-name">TANK AGENT LAB</div>
+            <div class="brand-subtitle">SIMULATION ENVIRONMENT / 0.4.1</div>
+          </div>
+        </div>
+        <div class="topbar-center">
+          <span class="connection-dot" id="connectionDot"></span>
+          <span id="connectionLabel">Подключение к симуляции…</span>
+        </div>
+        <div class="topbar-actions">
+          <a class="button button-quiet" href="/replay.html">Реплеи</a>
+          <button class="button button-quiet" id="resetButton" title="Перезапустить бой">Новый бой</button>
+          <button class="button button-primary" id="pauseButton">Пауза</button>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <aside class="sidebar sidebar-left">
+          <section class="panel-section match-section">
+            <div class="section-heading"><span>ТЕКУЩИЙ БОЙ</span><span class="micro-tag">7 × 7</span></div>
+            <div class="match-clock" id="matchClock">00:00</div>
+            <div class="scoreboard">
+              <div class="team-score team-blue">
+                <span class="team-name">TEAM A</span>
+                <strong id="scoreA">0</strong>
+                <small id="aliveA">7 / 7</small>
+              </div>
+              <div class="score-divider">:</div>
+              <div class="team-score team-red">
+                <span class="team-name">TEAM B</span>
+                <strong id="scoreB">0</strong>
+                <small id="aliveB">7 / 7</small>
+              </div>
+            </div>
+            <div class="progress-track"><div class="progress-fill" id="timeProgress"></div></div>
+            <div class="match-foot"><span>АРКАДНЫЙ РЕЖИМ</span><span id="battleStatus">В БОЮ</span></div>
+          </section>
+
+          <section class="panel-section">
+            <div class="section-heading">ПОЛЕ БОЯ <span class="muted-value" id="mapName">Тестовая арена</span></div>
+            <div class="map-drop" id="mapDrop">
+              <div class="map-drop-icon">＋</div>
+              <div class="map-drop-copy"><strong>Полная карта · FULL</strong><span>Визуальная геометрия и окружение</span></div>
+              <button class="button button-small" id="mapUploadButton">Выбрать</button>
+              <input id="mapFileInput" type="file" accept=".glb,model/gltf-binary" hidden />
+            </div>
+            <div class="map-drop map-drop-secondary" id="playzoneDrop">
+              <div class="map-drop-icon map-drop-icon-red">⌁</div>
+              <div class="map-drop-copy"><strong>Игровая зона · PLAYZONE</strong><span>Контур допустимого движения</span></div>
+              <button class="button button-small" id="playzoneUploadButton">Выбрать</button>
+              <input id="playzoneFileInput" type="file" accept=".glb,model/gltf-binary" hidden />
+            </div>
+            <div class="map-meta">
+              <span id="mapDimensions">599 × 599 м</span>
+              <label class="file-link">Подключить map.json<input id="mapConfigInput" type="file" accept=".json,application/json" hidden /></label>
+            </div>
+            <div class="hint-line" id="mapHint">FULL отображается как окружение. PLAYZONE задаёт красную границу и ограничивает движение танков.</div>
+            <div class="config-import-row">
+              <button class="button button-small button-quiet" id="tankConfigButton">Импортировать ТТХ JSON</button>
+              <input id="tankConfigInput" type="file" accept=".json,application/json" hidden />
+              <span id="tankConfigLabel">4 шаблона</span>
+            </div>
+          </section>
+
+          <section class="panel-section roster-section">
+            <div class="section-heading">СОСТАВЫ <span class="muted-value">14 ОБЪЕКТОВ</span></div>
+            <div class="roster-title"><span class="team-chip chip-blue"></span> TEAM A <span class="roster-count" id="rosterCountA">7</span></div>
+            <div class="roster-list" id="rosterA"></div>
+            <div class="roster-title roster-title-red"><span class="team-chip chip-red"></span> TEAM B <span class="roster-count" id="rosterCountB">7</span></div>
+            <div class="roster-list" id="rosterB"></div>
+          </section>
+        </aside>
+
+        <section class="viewport-shell">
+          <div id="viewport" class="viewport">
+            <div class="viewport-grid"></div>
+            <div class="hud hud-top-left">
+              <div class="hud-label">SPECTATOR VIEW</div>
+              <div class="hud-value" id="selectedLabel">Танк не выбран</div>
+            </div>
+            <div class="hud hud-top-right">
+              <div class="hud-label">SIM RATE</div>
+              <div class="hud-value"><span id="simRate">20</span> <small>HZ</small></div>
+            </div>
+            <div class="hud hud-bottom-left"><span class="hud-key">ЛКМ</span> ПОВОРОТ КАМЕРЫ <span class="hud-key">СКМ</span> ПАНОРАМА <span class="hud-key">КОЛЕСО</span> МАСШТАБ</div>
+            <div class="viewport-loading" id="viewportLoading"><div class="loading-mark">T</div><span>ИНИЦИАЛИЗАЦИЯ СИМУЛЯЦИИ</span></div>
+          </div>
+          <div class="viewport-toolbar">
+            <div class="toolbar-group">
+              <button class="tool-button active" id="cameraFreeButton" title="Свободная камера">Свободная камера</button>
+              <button class="tool-button" id="cameraSelectedButton" title="Камера на выбранный танк">Следить за танком</button>
+            </div>
+            <div class="toolbar-group">
+              <span class="toolbar-label">СКОРОСТЬ</span>
+              <select id="speedSelect" class="dark-select"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+              <button class="tool-button" id="manualModeButton">Ручное управление: выкл.</button>
+            </div>
+          </div>
+        </section>
+
+        <aside class="sidebar sidebar-right">
+          <section class="panel-section selected-section">
+            <div class="section-heading">ВЫБРАННЫЙ ОБЪЕКТ <span class="status-pill" id="selectedStatus">—</span></div>
+            <div class="selected-name" id="selectedName">Не выбран</div>
+            <div class="selected-sub" id="selectedSub">Выберите танк в списке или на поле боя</div>
+            <div class="hp-row"><span>ПРОЧНОСТЬ</span><strong id="selectedHpText">—</strong></div>
+            <div class="hp-track"><div class="hp-fill" id="selectedHpBar"></div></div>
+            <div class="stat-grid">
+              <div><span>ПОЗИЦИЯ X</span><strong id="selectedX">—</strong></div>
+              <div><span>ПОЗИЦИЯ Z</span><strong id="selectedZ">—</strong></div>
+              <div><span>СКОРОСТЬ</span><strong id="selectedSpeed">—</strong></div>
+              <div><span>ПОВОРОТ БАШНИ</span><strong id="selectedTurret">—</strong></div>
+              <div><span>МАКС. СКОРОСТЬ</span><strong id="selectedMaxSpeed">—</strong></div>
+              <div><span>УРОН</span><strong id="selectedDamage">—</strong></div>
+              <div><span>ПЕРЕЗАРЯДКА</span><strong id="selectedReload">—</strong></div>
+              <div><span>ДАЛЬНОСТЬ</span><strong id="selectedRange">—</strong></div>
+            </div>
+          </section>
+
+          <section class="panel-section">
+            <div class="section-heading">ТЕЛЕМЕТРИЯ <span class="micro-tag">JSONL</span></div>
+            <div class="telemetry-summary">
+              <div><strong id="telemetryEvents">0</strong><span>СОБЫТИЯ</span></div>
+              <div><strong id="telemetryTicks">0</strong><span>ТИКИ</span></div>
+              <div><strong id="telemetryVersion">v1</strong><span>СХЕМА</span></div>
+            </div>
+            <button class="button button-full" id="exportTelemetryButton">Экспорт телеметрии</button>
+            <div class="hint-line">Поток включает движение, башню, HP, выстрелы, попадания, уничтожения, базы и счёт.</div>
+          </section>
+
+          <section class="panel-section event-section">
+            <div class="section-heading">ЛЕНТА СОБЫТИЙ <span class="muted-value" id="eventCount">0</span></div>
+            <div class="event-list" id="eventList"><div class="empty-state">События появятся после начала боя</div></div>
+          </section>
+
+          <section class="panel-section agent-section">
+            <div class="section-heading">AGENT API <span class="status-pill status-online">ONLINE</span></div>
+            <div class="endpoint-line"><span>WebSocket</span><code>ws://127.0.0.1:8765/agent</code></div>
+            <div class="endpoint-line"><span>Python adapter</span><code>python/tank_env.py</code></div>
+            <button class="button button-full button-quiet" id="openDocsButton">Открыть документацию API</button>
+          </section>
+        </aside>
+      </main>
+      <footer class="statusbar"><span><i class="status-indicator"></i> LOCAL SIMULATION</span><span id="footerState">Ожидание соединения</span><span>THREE.JS · FIXED STEP · TELEMETRY v1</span></footer>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

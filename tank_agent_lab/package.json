@@ -1,0 +1,25 @@
+{
+  "name": "tank-agent-lab",
+  "version": "0.4.1",
+  "private": true,
+  "type": "module",
+  "description": "Headless-first tank battle simulation, agent training environment and replay player",
+  "scripts": {
+    "dev": "concurrently -k \"vite --host 127.0.0.1\" \"node server/index.js\"",
+    "dev:web": "vite --host 127.0.0.1",
+    "server": "node server/index.js",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "node --test",
+    "simulate": "node scripts/run_headless.js",
+    "import:replay": "python tools/import_replay.py"
+  },
+  "dependencies": {
+    "three": "^0.182.0",
+    "ws": "^8.18.3"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "vite": "^7.3.0"
+  }
+}

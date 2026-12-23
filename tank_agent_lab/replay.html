@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#101513" />
+  <title>Tank Agent Lab — Replay Player</title>
+  <link rel="stylesheet" href="/src/replay.css" />
+</head>
+<body>
+  <div class="replay-app">
+    <header class="replay-topbar">
+      <a class="brand" href="/">
+        <span class="brand-mark">T</span>
+        <span><b>TANK AGENT LAB</b><small>REPLAY ANALYZER</small></span>
+      </a>
+      <div class="top-actions">
+        <select id="replaySelect" class="control select replay-select" aria-label="Выбрать реплей">
+          <option value="">Загрузка списка…</option>
+        </select>
+        <input id="replayFiles" type="file" accept=".tbreplay,.zip" multiple hidden />
+        <button id="importButton" class="button primary">Импорт .tbreplay</button>
+      </div>
+    </header>
+
+    <main class="replay-workspace">
+      <section class="replay-main">
+        <div class="replay-title-row">
+          <div>
+            <div class="eyebrow">ВОСПРОИЗВЕДЕНИЕ ЗАПИСАННОГО БОЯ</div>
+            <h1 id="replayTitle">Выберите реплей</h1>
+            <div class="muted" id="replaySubtitle">Данные отображаются в исходных игровых координатах X / Y / Z.</div>
+          </div>
+          <div class="recording-tag" id="recordingTag">NO REPLAY LOADED</div>
+        </div>
+
+        <div class="canvas-shell">
+          <canvas id="replayCanvas"></canvas>
+          <div class="canvas-hud top-left"><span>TACTICAL X / Z</span><strong id="viewRange">—</strong></div>
+          <div class="canvas-hud top-right"><span>PLAYBACK TIME</span><strong id="timeReadout">00:00.0</strong></div>
+          <div class="canvas-legend" id="canvasLegend">
+            <span><i class="dot team-one"></i> Команда 1</span>
+            <span><i class="dot team-two"></i> Команда 2</span>
+            <span><i class="dot neutral"></i> Нет команды</span>
+          </div>
+          <div class="canvas-empty" id="canvasEmpty">Загрузите реплей для просмотра телеметрии</div>
+        </div>
+
+        <div class="transport panel">
+          <div class="transport-top">
+            <div class="transport-buttons">
+              <button id="stepBack" class="icon-button" title="Назад на 1 секунду">−1с</button>
+              <button id="playButton" class="play-button" title="Воспроизвести">▶</button>
+              <button id="stepForward" class="icon-button" title="Вперёд на 1 секунду">+1с</button>
+              <button id="stopButton" class="icon-button" title="В начало">↺</button>
+            </div>
+            <div class="transport-meta">
+              <label for="speedSelect">СКОРОСТЬ</label>
+              <select id="speedSelect" class="control speed-select">
+                <option value="0.25">0.25×</option><option value="0.5">0.5×</option>
+                <option value="1" selected>1×</option><option value="2">2×</option>
+                <option value="4">4×</option><option value="8">8×</option>
+              </select>
+            </div>
+          </div>
+          <input id="timeline" class="timeline" type="range" min="0" max="1" step="0.01" value="0" disabled />
+          <div class="timeline-labels"><span id="currentTimeLabel">00:00.0</span><span id="durationLabel">00:00.0</span></div>
+        </div>
+
+        <div class="stats-strip" id="statsStrip">
+          <div><span>ТАНКИ</span><strong id="statVehicles">—</strong></div>
+          <div><span>С ТРЕКАМИ</span><strong id="statTracked">—</strong></div>
+          <div><span>КАДРЫ ДВИЖЕНИЯ</span><strong id="statFrames">—</strong></div>
+          <div><span>СОБЫТИЯ</span><strong id="statEvents">—</strong></div>
+          <div><span>ВЫСТРЕЛЫ</span><strong id="statShots">—</strong></div>
+          <div><span>ПОПАДАНИЯ</span><strong id="statHits">—</strong></div>
+        </div>
+      </section>
+
+      <aside class="replay-sidebar">
+        <section class="panel section-pad">
+          <div class="panel-heading">ПАРАМЕТРЫ ЗАПИСИ</div>
+          <div class="meta-grid">
+            <div><span>КАРТА</span><strong id="metaMap">—</strong></div>
+            <div><span>ВЕРСИЯ КЛИЕНТА</span><strong id="metaVersion">—</strong></div>
+            <div><span>РЕЖИМ</span><strong id="metaMode">—</strong></div>
+            <div><span>РЕЗУЛЬТАТЫ БОЯ</span><strong id="metaResults">—</strong></div>
+            <div class="wide"><span>МАШИНА ЗАПИСЫВАВШЕГО ИГРОКА</span><strong id="metaVehicle">—</strong></div>
+          </div>
+          <div class="data-warning" id="dataWarning">Трек может содержать только часть участников. Отсутствующие данные не интерполируются и не восстанавливаются.</div>
+        </section>
+
+        <section class="panel section-pad">
+          <div class="panel-heading">ТАНКИ В РЕПЛЕЕ</div>
+          <select id="vehicleSelect" class="control wide-select" disabled><option value="">Все танки</option></select>
+          <div class="vehicle-list" id="vehicleList"><div class="empty">Данные появятся после загрузки</div></div>
+        </section>
+
+        <section class="panel section-pad selected-panel">
+          <div class="panel-heading">СОСТОЯНИЕ В ВЫБРАННЫЙ МОМЕНТ</div>
+          <div class="selected-vehicle-name" id="selectedVehicleName">Не выбран</div>
+          <div class="selected-vehicle-sub" id="selectedVehicleSub">Выберите танк в списке или на поле</div>
+          <div class="state-grid">
+            <div><span>X</span><strong id="stateX">—</strong></div>
+            <div><span>Y</span><strong id="stateY">—</strong></div>
+            <div><span>Z</span><strong id="stateZ">—</strong></div>
+            <div><span>СКОРОСТЬ</span><strong id="stateSpeed">—</strong></div>
+            <div><span>КУРС</span><strong id="stateYaw">—</strong></div>
+            <div><span>БАШНЯ</span><strong id="stateTurret">—</strong></div>
+            <div><span>HP</span><strong id="stateHp">—</strong></div>
+            <div><span>ВИДИМОСТЬ</span><strong id="stateVisibility">—</strong></div>
+            <div><span>ПЕРЕЗАРЯДКА</span><strong id="stateReload">—</strong></div>
+            <div><span>НАНЕСЁННЫЙ УРОН</span><strong id="stateDamage">—</strong></div>
+            <div><span>ОПЫТ</span><strong id="stateXp">—</strong></div>
+            <div><span>ПРОБЕГ ПО РЕЗУЛЬТАТАМ</span><strong id="stateMileage">—</strong></div>
+          </div>
+        </section>
+
+        <section class="panel section-pad events-panel">
+          <div class="panel-heading">СОБЫТИЯ РЯДОМ С УКАЗАТЕЛЕМ ВРЕМЕНИ</div>
+          <div id="eventList" class="event-list"><div class="empty">Нет данных</div></div>
+        </section>
+
+        <section class="panel section-pad diagnostics-panel">
+          <div class="panel-heading">ДИАГНОСТИКА ИМПОРТА</div>
+          <div id="diagnostics" class="diagnostics">Загрузка реплея ещё не выполнялась.</div>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="replay-footer"><a href="/">← К симуляции</a><span id="statusText">Ожидание реплея</span><span>REPLAY DATA · ORIGINAL GAME CLOCK</span></footer>
+  </div>
+  <script type="module" src="/src/replay.js"></script>
+</body>
+</html>
