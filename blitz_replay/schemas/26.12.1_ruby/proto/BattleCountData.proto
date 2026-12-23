@@ -1,0 +1,6 @@
+// BattleCountData.proto  package=
+syntax = "proto3";
+message BattleCountData {
+  uint32 battleCount = 1;
+  uint32 supremacyBattleCount = 2;
+}

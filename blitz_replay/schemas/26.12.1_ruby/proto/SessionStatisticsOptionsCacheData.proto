@@ -1,0 +1,13 @@
+// SessionStatisticsOptionsCacheData.proto  package=SessionStatisticsCacheDataGenerated
+syntax = "proto3";
+import "GeneratedProto/Common/ClientProtobufStructures.proto";
+message SessionStatisticsOptionsCacheData {
+  bool isWidgetOpened = 1;
+  uint32 activeWidgetTab = 2;
+  repeated uint32 pinnedStatsTypes = 3;
+  ClientProtobufStructures.Vector2 widgetPosition = 4;
+  ClientProtobufStructures.Vector2 widgetButtonPosition = 5;
+  bool isWidgetButtonTooltipShown = 101;
+  bool isWidgetStartButtonTooltipShown = 102;
+  int64 premiumExpiryTime = 201;
+}

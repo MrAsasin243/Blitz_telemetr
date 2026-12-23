@@ -1,0 +1,20 @@
+// TaskJournalCacheData.proto  package=
+syntax = "proto3";
+message TaskJournalCacheData {
+  int32 lastClanWeekCode = 1;
+  int32 lastClanRewardIndex = 2;
+  int32 lastClanRewardProgress = 3;
+  bool isEndWeekButtonHintDisplayed = 4;
+  int32 lastClanTasksCompleted = 5;
+  int32 lastDisplayedJournalLevel = 6;
+  int32 newbieRewardTooltipDisplayedCount = 7;
+  map<string, int32> lastSlotDisplayedValue = 8;
+  int32 lastBPWeekUnlocked = 9;
+  int32 lastActiveBPWeek = 10;
+  string lastShownBP = 11;
+  bool lastLicenseExist = 12;
+  bool premimQuestUnlockDisplayed = 13;
+  map<string, int32> lastDisplayedCompletedStage = 14;
+  bool refreshQuestHintDisplayed = 15;
+  bool lastPremBpExist = 16;
+}

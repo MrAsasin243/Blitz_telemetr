@@ -1,0 +1,30 @@
+// ArenaMarker.proto  package=ArenaMarker
+syntax = "proto3";
+message Vector3 {
+  float x = 1;
+  float y = 2;
+  float z = 3;
+}
+message AttackHere {
+  ArenaMarker.Vector3 position = 1;
+}
+message DevGeneralGathering {
+  ArenaMarker.Vector3 position = 1;
+}
+message DevWantToBeHere {
+  ArenaMarker.Vector3 position = 1;
+}
+message AttackRequest {
+  int32 target_vehicle_id = 2;
+}
+message RetreatRequest {
+  int32 target_vehicle_id = 2;
+}
+message ArenaMarker {
+  // oneof marker
+  ArenaMarker.AttackHere attack_here = 1;
+  ArenaMarker.DevGeneralGathering dev_general_gathering = 2;
+  ArenaMarker.DevWantToBeHere dev_want_to_be_here = 3;
+  ArenaMarker.AttackRequest attack_request = 4;
+  ArenaMarker.RetreatRequest retreat_request = 5;
+}

@@ -1,0 +1,6 @@
+// GameModeSelectorCacheData.proto  package=GameModeSelectorCacheDataGenerated
+syntax = "proto3";
+import "GeneratedProto/Common/ClientProtobufStructures.proto";
+message GameModeSelectorCacheData {
+  ClientProtobufStructures.Vector2 mapBanWidgetPosition = 1;
+}

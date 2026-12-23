@@ -1,0 +1,26 @@
+// ABTestCache.proto  package=
+syntax = "proto3";
+message ABTestCache {
+  ABTestCache.eJoypadTestGroup testGroup = 1;
+  bool isTestGroupConfirmed = 2;
+  ABTestCache.eAimGroup testAimGroup = 3;
+  bool isTestAimGroupConfirmed = 4;
+  ABTestCache.eCameraJoypadGroup testCameraJoypadGroup = 5;
+  bool isTestCameraJoypadGroupConfirmed = 6;
+  enum eJoypadTestGroup {
+    Undefined = 0;
+    Static = 1;
+    Floating = 2;
+  }
+  enum eAimGroup {
+    undefined = 0;
+    a_shape = 1;
+    aimpoint = 2;
+    crosshair = 3;
+  }
+  enum eCameraJoypadGroup {
+    undefinedCameraJoypadGroup = 0;
+    enabled = 1;
+    disabled = 2;
+  }
+}

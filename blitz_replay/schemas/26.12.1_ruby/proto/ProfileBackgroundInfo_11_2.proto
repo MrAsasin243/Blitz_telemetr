@@ -1,0 +1,6 @@
+// ProfileBackgroundInfo_11_2.proto  package=
+syntax = "proto3";
+message ProfileBackgroundInfo {
+  uint32 id = 1;
+  string gfx2 = 2;
+}

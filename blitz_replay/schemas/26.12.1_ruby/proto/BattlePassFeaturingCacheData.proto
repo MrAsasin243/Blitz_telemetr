@@ -1,0 +1,7 @@
+// BattlePassFeaturingCacheData.proto  package=
+syntax = "proto3";
+message BattlePassFeaturingCacheData {
+  bool featuringAlreadyShown = 1;
+  string name = 2;
+  string finalVideoBattlePassName = 3;
+}

@@ -1,0 +1,11 @@
+// InputLayout.proto  package=
+syntax = "proto3";
+message InputBinding_Proto {
+  int32 deviceId = 1;
+  int32 buttonId = 2;
+  int32 phaseId = 3;
+  int32 keyModifierFlags = 4;
+}
+message InputLayout_Proto {
+  map<int32, InputBinding_Proto> bindings = 1;
+}

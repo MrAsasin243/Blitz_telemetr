@@ -1,0 +1,24 @@
+// ShopBadgesCacheData.proto  package=
+syntax = "proto3";
+message ShopBadgesCacheData {
+  bool hasNewBundles = 1;
+  map<int32, ShopBadgesCacheData.Section> sections = 2;
+  bool ignoreAdChest = 3;
+  bool ignoreAdPremium = 4;
+  int64 lastBadgeCountUpdateAt = 5;
+  bool ignoreAdGold = 6;
+  message BadgeState {
+    bool shown = 1;
+    bool hasLabel = 2;
+    bool stale = 3;
+    int64 lastSeen = 4;
+    bool persistentNew = 5;
+    int64 firstSeen = 6;
+  }
+  message Section {
+    string slug = 1;
+    map<int32, ShopBadgesCacheData.BadgeState> products = 2;
+    bool stale = 3;
+    int64 lastSeen = 4;
+  }
+}

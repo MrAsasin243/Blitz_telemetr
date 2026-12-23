@@ -1,0 +1,268 @@
+// UpdateArena_11_2.proto  package=UpdateArenaGenerated_11_2
+syntax = "proto3";
+import "PlayerAvatarImage_11_2.proto";
+import "PrebattleRoles_11_2.proto";
+import "ProfileBackgroundInfo_11_2.proto";
+enum ObserverMode {
+  OBSERVER_MODE_NONE = 0;
+  OBSERVER_MODE_TEAM = 1;
+  OBSERVER_MODE_BOTH = 2;
+}
+enum ArenaPeriod {
+  ARENA_PERIOD_NONE = 0;
+  ARENA_PERIOD_WAITING = 1;
+  ARENA_PERIOD_PREBATTLE = 2;
+  ARENA_PERIOD_BATTLE = 3;
+  ARENA_PERIOD_AFTERBATTLE = 4;
+}
+enum AttackReasons {
+  ATTACK_REASONS_ATTACK = 0;
+  ATTACK_REASONS_NOT_KILLED = -1;
+  ATTACK_REASONS_FIRE = 1;
+  ATTACK_REASONS_RAMMING = 2;
+  ATTACK_REASONS_WORLD_COLLISION = 3;
+  ATTACK_REASONS_DEATH_ZONE = 4;
+  ATTACK_REASONS_DROWNING = 5;
+}
+enum Grade {
+  Grade_Unknown = 0;
+  Grade_Common = 1;
+  Grade_Uncommon = 2;
+  Grade_Rare = 3;
+  Grade_Unique = 4;
+  Grade_Legendary = 5;
+}
+enum BonusType {
+  CHEST = 0;
+  AIRDROP = 1;
+  ENEMY_DROP = 2;
+}
+enum GameModeNotification {
+  BATTLE_ROYALE_ZONE_ALERT = 0;
+  BATTLE_ROYALE_ZONE_MOVING = 1;
+  BATTLE_ROYALE_IT_IS_NORMAL = 2;
+  BATTLE_ROYALE_IT_IS_WARNING = 3;
+  BATTLE_ROYALE_IT_IS_CRITICAL = 4;
+  BATTLE_ROYALE_SPAWN_POWER_UP = 5;
+}
+enum PowerUpPickupStatus {
+  UnknownStatus = 0;
+  PickupStarted = 1;
+  PickupInProgress = 2;
+  PickupBlocked = 3;
+  PickupFinished = 4;
+  PickupInterrupted = 5;
+}
+message VehicleInfo {
+  int32 vehicle_id = 1;
+  bytes serialized_veh_data = 2;
+  string name = 3;
+  int32 team = 4;
+  bool is_alive = 5;
+  bool is_avatar_ready = 6;
+  int64 account_db_id = 7;
+  string clan_tag = 8;
+  int32 clan_id = 9;
+  uint32 prebattle_id = 10;
+  int32 camouflage = 13;
+  UpdateArenaGenerated_11_2.ObserverMode observer_mode = 14;
+  int32 custom_set = 16;
+  map<int32, PlayerAvatarInfo> stuff_avatar = 17;
+  float armorHomogenization = 18;
+  repeated string boosters = 19;
+  int32 rank = 20;
+  UpdateArenaGenerated_11_2.Grade rankGrade = 21;
+  int32 league = 22;
+  ProfileBackgroundInfo profile_background = 23;
+  PrebattleRole prebattle_role = 24;
+}
+message VehicleStatisticsInfo {
+  int32 vehicle_id = 1;
+  int32 kills = 2;
+}
+message ReloadTimeUpdate {
+  int32 vehicle_id = 1;
+  int32 reload_state = 2;
+  float time_left = 3;
+  int32 clip_size_left = 4;
+}
+message VehicleList {
+  repeated UpdateArenaGenerated_11_2.VehicleInfo vehicles = 1;
+}
+message VehicleAdded {
+  UpdateArenaGenerated_11_2.VehicleInfo vehicle = 1;
+}
+message Period {
+  UpdateArenaGenerated_11_2.ArenaPeriod period = 1;
+  double period_time_left = 2;
+  int32 period_length = 3;
+  bool additional_period_info = 4;
+  int32 winner_team = 5;
+  int32 finish_reason = 6;
+}
+message Subperiod {
+  double period_time_left = 2;
+  int32 period_length = 3;
+}
+message Statistics {
+  repeated UpdateArenaGenerated_11_2.VehicleStatisticsInfo vehicles = 1;
+}
+message VehicleStatistics {
+  UpdateArenaGenerated_11_2.VehicleStatisticsInfo stats = 1;
+}
+message VehicleKilled {
+  int32 victim_id = 1;
+  int32 killer_id = 2;
+  int32 assist_id = 3;
+  UpdateArenaGenerated_11_2.AttackReasons reason = 4;
+  bool ammoBayExploded = 5;
+}
+message AvatarReady {
+  int32 vehicle_id = 1;
+}
+message BasePoints {
+  int32 base_id = 2;
+  int32 points = 3;
+  bool is_blocked = 4;
+  int32 owning_team = 5;
+}
+message BaseCaptured {
+  int32 base_id = 2;
+  int32 owning_team = 3;
+}
+message VehicleUpdated {
+  UpdateArenaGenerated_11_2.VehicleInfo vehicle = 1;
+}
+message StrategicPointStatus {
+  int32 base_id = 1;
+  int32 capture_points = 4;
+  bool capture_stopped = 5;
+  bool player_on_point = 6;
+  int32 owning_team = 7;
+  int32 invading_team = 8;
+}
+message WinPoints {
+  int32 points = 2;
+  int32 team_index = 3;
+}
+message TeamRespawn {
+  int32 respawnsLeft = 2;
+  int32 team_index = 3;
+}
+message PlayerName {
+  int32 vehicle_id = 1;
+  string new_name = 2;
+}
+message ReloadTime {
+  UpdateArenaGenerated_11_2.ReloadTimeUpdate update = 1;
+}
+message ObservedStatus {
+  int32 vehicle_id = 1;
+  bool is_observed = 2;
+  uint32 observation_type = 3;
+}
+message ReloadTimeList {
+  repeated UpdateArenaGenerated_11_2.ReloadTimeUpdate update = 1;
+}
+message GameModeData {
+  bool disableVisibility = 1;
+  bool disableArmorHighlight = 2;
+  bool disableEnemyMarkers = 3;
+  int32 respawnAmount = 4;
+  string name = 5;
+  bool disableEnemyMarkersTeam = 6;
+  string gameplayBehavior = 7;
+  string arcadeAbilities = 8;
+  bool enableStrategicPoints = 9;
+  int32 supremacyStartPoints = 10;
+  int32 supremacyPointsLimit = 11;
+  bool enableTeamBase = 12;
+  int32 teamsCount = 13;
+  int32 teamSize = 14;
+}
+message VampiricModeData {
+  double curse_timeout = 1;
+  map<int32, double> curse_strength = 2;
+  double uncursed_heal = 4;
+  double full_timeout = 5;
+  int32 uncursed_team = 6;
+}
+message BattleHintsInfo {
+  int32 roundNum = 1;
+  bytes hintsDiary = 2;
+}
+message BossmodeData {
+  int32 vehicle_id = 1;
+  int32 roleAndLevel = 2;
+  int32 currentStat = 3;
+  int32 requiredStat = 4;
+}
+message BattleChatConfig {
+  bool team_chat_enabled = 1;
+  bool squad_chat_enabled = 2;
+  bool arena_chat_enabled = 3;
+  bool tournament_chat_enabled = 4;
+  bool training_chat_enabled = 5;
+  bool fastcmd_chat_enabled = 6;
+  bool postmortem_chat_enabled = 7;
+}
+message Vector3 {
+  float x = 1;
+  float y = 2;
+  float z = 3;
+}
+message ArenaBonus {
+  UpdateArenaGenerated_11_2.Vector3 position = 1;
+  float radius = 2;
+  UpdateArenaGenerated_11_2.BonusType type = 3;
+  uint32 bonus_id = 4;
+  float pickUpDuration = 5;
+}
+message ArenaBonuses {
+  repeated UpdateArenaGenerated_11_2.ArenaBonus bonuses = 1;
+}
+message BattleRoyaleArenaCell {
+  uint32 info = 3;
+}
+message BattleRoyaleData {
+  float cellSize = 1;
+  repeated UpdateArenaGenerated_11_2.BattleRoyaleArenaCell cells = 2;
+  uint32 zoneMatrixSize = 3;
+  float zoneOriginX = 4;
+  float zoneOriginY = 5;
+}
+message BattleRoyalePowerUpPickupProgress {
+  uint32 id = 1;
+  uint32 timeSpent = 2;
+  UpdateArenaGenerated_11_2.PowerUpPickupStatus pickupStatus = 3;
+}
+message UpdateArena {
+  // oneof update_message
+  UpdateArenaGenerated_11_2.VehicleList vehicle_list = 1;
+  UpdateArenaGenerated_11_2.VehicleAdded vehicle_added = 2;
+  UpdateArenaGenerated_11_2.Period period = 3;
+  UpdateArenaGenerated_11_2.Statistics statistics = 4;
+  UpdateArenaGenerated_11_2.VehicleStatistics vehicle_statistics = 5;
+  UpdateArenaGenerated_11_2.VehicleKilled vehicle_killed = 6;
+  UpdateArenaGenerated_11_2.AvatarReady avatar_ready = 7;
+  UpdateArenaGenerated_11_2.BasePoints base_points = 8;
+  UpdateArenaGenerated_11_2.BaseCaptured base_captured = 9;
+  UpdateArenaGenerated_11_2.VehicleUpdated vehicle_updated = 10;
+  UpdateArenaGenerated_11_2.StrategicPointStatus strategic_point_status = 11;
+  UpdateArenaGenerated_11_2.WinPoints win_points = 12;
+  UpdateArenaGenerated_11_2.PlayerName player_name = 13;
+  UpdateArenaGenerated_11_2.ReloadTime reload_time = 14;
+  UpdateArenaGenerated_11_2.ObservedStatus observed_status = 15;
+  UpdateArenaGenerated_11_2.ReloadTimeList reload_time_list = 16;
+  UpdateArenaGenerated_11_2.GameModeData game_mode_data = 17;
+  UpdateArenaGenerated_11_2.TeamRespawn respawns = 18;
+  UpdateArenaGenerated_11_2.VampiricModeData curse_info = 19;
+  UpdateArenaGenerated_11_2.BattleHintsInfo battle_hints_info = 20;
+  UpdateArenaGenerated_11_2.BossmodeData bossmode_player_info = 21;
+  UpdateArenaGenerated_11_2.BattleChatConfig battle_chat_config = 22;
+  UpdateArenaGenerated_11_2.BattleRoyaleData battle_royale_data = 23;
+  UpdateArenaGenerated_11_2.Subperiod subperiod = 24;
+  UpdateArenaGenerated_11_2.ArenaBonuses arena_bonuses = 25;
+  UpdateArenaGenerated_11_2.GameModeNotification game_mode_notification = 26;
+  UpdateArenaGenerated_11_2.BattleRoyalePowerUpPickupProgress pickup_progress = 27;
+}

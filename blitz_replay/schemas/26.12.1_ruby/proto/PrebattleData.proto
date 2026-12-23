@@ -1,0 +1,38 @@
+// PrebattleData.proto  package=Proto
+syntax = "proto3";
+import "VehicleStats/VehicleStatsAggregated.proto";
+message AccountRating {
+  double mmr = 1;
+  bool is_calibration = 2;
+}
+message AccountStateData {
+  uint64 account_id = 1;
+  string name = 2;
+  uint64 db_id = 3;
+  uint32 roster = 4;
+  uint32 state = 5;
+  double time = 6;
+  bytes serialized_veh_data = 7;
+  uint32 clan_id = 8;
+  string clan_tag = 9;
+  uint32 control_type = 10;
+  uint32 veh_inv_id = 11;
+  uint32 observer_mode = 12;
+  repeated uint32 available_arenas = 14;
+  bool avatar_max_mastery = 16;
+  bool is_observer_enabled = 17;
+  bool vehicle_enrichment = 18;
+  bool vehicle_elitness = 19;
+  uint32 vehicle_rank = 20;
+  uint32 stuff_avatar = 21;
+  bool vehicle_in_battle = 22;
+  uint32 serialized_camouflage = 23;
+  uint32 serialized_customization = 24;
+  Proto.AccountRating rating = 25;
+  uint32 seat_index = 26;
+  uint32 gunMarksType = 27;
+  VehicleStatsAggregator.VehicleStatsAggregated aggregated_stats = 28;
+}
+message Roster {
+  repeated Proto.AccountStateData accounts_states_data = 1;
+}

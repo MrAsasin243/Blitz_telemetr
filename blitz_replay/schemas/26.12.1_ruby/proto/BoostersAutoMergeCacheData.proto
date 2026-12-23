@@ -1,0 +1,5 @@
+// BoostersAutoMergeCacheData.proto  package=
+syntax = "proto3";
+message BoostersAutoMergeCacheData {
+  bool auto_merge = 1;
+}

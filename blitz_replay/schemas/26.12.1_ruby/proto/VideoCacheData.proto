@@ -1,0 +1,6 @@
+// VideoCacheData.proto  package=
+syntax = "proto3";
+message VideoCacheData {
+  string name = 1;
+  string showedName = 2;
+}

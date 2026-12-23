@@ -1,0 +1,13 @@
+// MapsConfig.proto  package=MapsConfigGenerated
+syntax = "proto3";
+message MapInfo {
+  string name = 1;
+  repeated int32 levels = 2;
+  int32 newbieVehicleLevel = 3;
+  int64 newbieBattleCount = 4;
+  repeated int32 gameModes = 5;
+}
+message MapsConfig {
+  int64 progressionThreshold = 1;
+  repeated MapsConfigGenerated.MapInfo mapList = 2;
+}

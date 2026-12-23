@@ -1,0 +1,5 @@
+// StuffQuestWidgetCacheData.proto  package=
+syntax = "proto3";
+message StuffQuestWidgetCacheData {
+  map<string, int32> lastDisplayedProgress = 1;
+}

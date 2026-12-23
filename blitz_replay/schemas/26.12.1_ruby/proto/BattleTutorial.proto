@@ -1,0 +1,10 @@
+// BattleTutorial.proto  package=Proto
+syntax = "proto3";
+message TutorialVehicleStat {
+  uint32 battlesCount = 1;
+}
+message BattleTutorial {
+  uint32 roundNum = 1;
+  uint32 lastSerializedVehType = 2;
+  map<int32, Proto.TutorialVehicleStat> vehicleStat = 3;
+}

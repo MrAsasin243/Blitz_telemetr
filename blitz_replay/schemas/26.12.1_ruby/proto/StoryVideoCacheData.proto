@@ -1,0 +1,9 @@
+// StoryVideoCacheData.proto  package=
+syntax = "proto3";
+message StoryVideoCacheData {
+  map<string, string> videoNames = 1;
+  map<string, StoryVideoCacheData.VectorVideoNames> storyToVideoFiles = 2;
+  message VectorVideoNames {
+    repeated string videoFiles = 1;
+  }
+}

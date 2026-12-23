@@ -1,0 +1,17 @@
+// PrebattleRoles_12_2.proto  package=UpdateArenaGenerated_12_2
+syntax = "proto3";
+message DefaultRole {
+  uint32 flags = 1;
+}
+message SquadRole {
+  uint32 flags = 1;
+  uint32 mate_number = 2;
+}
+message PrebattleRole {
+  // oneof role
+  UpdateArenaGenerated_12_2.DefaultRole default_role = 1;
+  UpdateArenaGenerated_12_2.SquadRole squad_role = 2;
+}
+message PrebattleRolesList {
+  map<uint64, UpdateArenaGenerated_12_2.PrebattleRole> roles = 1;
+}

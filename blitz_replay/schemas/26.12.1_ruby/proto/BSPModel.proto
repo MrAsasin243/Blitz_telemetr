@@ -1,0 +1,16 @@
+// BSPModel.proto  package=
+syntax = "proto3";
+message Vertex {
+  float x = 1;
+  float y = 2;
+  float z = 3;
+}
+message Triangle {
+  Vertex v0 = 1;
+  Vertex v1 = 2;
+  Vertex v2 = 3;
+  uint32 matKind = 4;
+}
+message BSPModel {
+  repeated Triangle triangles = 1;
+}

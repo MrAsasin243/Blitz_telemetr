@@ -1,0 +1,6 @@
+// PrmpCacheData.proto  package=
+syntax = "proto3";
+message PrmpCacheData {
+  map<int64, int32> showAttempts = 1;
+  map<int64, int64> shownPiggyBanks = 2;
+}

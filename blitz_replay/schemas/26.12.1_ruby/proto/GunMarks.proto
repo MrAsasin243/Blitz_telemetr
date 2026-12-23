@@ -1,0 +1,11 @@
+// GunMarks.proto  package=GunMarksGenerated
+syntax = "proto3";
+enum GunMarksType {
+  NONE = 0;
+  MINOR = 1;
+  MEDIUM = 2;
+  MAJOR = 3;
+}
+message GunMarks {
+  GunMarksGenerated.GunMarksType type = 1;
+}

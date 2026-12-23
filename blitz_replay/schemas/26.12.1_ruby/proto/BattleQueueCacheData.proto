@@ -1,0 +1,5 @@
+// BattleQueueCacheData.proto  package=
+syntax = "proto3";
+message BattleQueueCacheData {
+  bool isRandomQueueOpened = 1;
+}

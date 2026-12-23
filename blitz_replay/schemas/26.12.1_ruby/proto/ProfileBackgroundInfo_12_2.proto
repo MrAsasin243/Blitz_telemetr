@@ -1,0 +1,7 @@
+// ProfileBackgroundInfo_12_2.proto  package=UpdateArenaGenerated_12_2
+syntax = "proto3";
+message ProfileBackgroundInfo {
+  uint32 id = 1;
+  string gfx2 = 2;
+  string animation = 3;
+}

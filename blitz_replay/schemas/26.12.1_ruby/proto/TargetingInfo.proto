@@ -1,0 +1,35 @@
+// TargetingInfo.proto  package=TargetingInfoGenerated
+syntax = "proto3";
+message LinearFactor {
+  double mult_factor = 1;
+  double additive_factor = 2;
+}
+message RegularShotDispersion {
+  TargetingInfoGenerated.LinearFactor movement_parameters = 1;
+  TargetingInfoGenerated.LinearFactor rotation_parameters = 2;
+}
+message LinearStabilization {
+  TargetingInfoGenerated.LinearFactor movement_parameters = 1;
+  TargetingInfoGenerated.LinearFactor rotation_parameters = 2;
+  TargetingInfoGenerated.LinearFactor forward_stabilization_parameters = 3;
+  TargetingInfoGenerated.LinearFactor backward_stabilization_parameters = 4;
+  TargetingInfoGenerated.LinearFactor rotation_stabilization_parameters = 5;
+}
+message ShotDispersionSystemConfig {
+  // oneof config
+  TargetingInfoGenerated.RegularShotDispersion regular_shot_dispersion_config = 1;
+  TargetingInfoGenerated.LinearStabilization linear_stabilization_config = 2;
+}
+message ShotDispersionFactors {
+  double mult_factor = 1;
+  double turret_rotation_factor = 2;
+  TargetingInfoGenerated.ShotDispersionSystemConfig shot_dispersion_system_config = 3;
+}
+message TargetingInfo {
+  double turret_yaw = 1;
+  double gun_pitch = 2;
+  double turret_rotation_speed = 3;
+  double gun_rotation_speed = 4;
+  double aiming_time = 5;
+  TargetingInfoGenerated.ShotDispersionFactors factors = 6;
+}

@@ -1,0 +1,5 @@
+// AccountCompletionCacheData.proto  package=
+syntax = "proto3";
+message AccountCompletionCacheData {
+  int64 lastShowTimeCompletion = 1;
+}

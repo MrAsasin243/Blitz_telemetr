@@ -1,0 +1,9 @@
+// RoulettesCacheData.proto  package=
+syntax = "proto3";
+message RoulettesCacheData {
+  map<int32, RoulettesCacheData.RouletteState> states = 1;
+  message RouletteState {
+    bool isDecorationOn = 1;
+    int32 step = 2;
+  }
+}

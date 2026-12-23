@@ -1,0 +1,17 @@
+// VehicleStats/VehicleStatsAggregated.proto  package=VehicleStatsAggregator
+syntax = "proto3";
+message VehicleStats {
+  uint32 battlesCount = 102;
+  uint32 wins = 103;
+  uint32 frags = 107;
+}
+message VehicleMaxStats {
+  uint32 maxFrags = 702;
+  uint32 maxFragsVehicle = 704;
+  uint32 maxDamage = 705;
+  uint32 maxDamageVehicle = 706;
+}
+message VehicleStatsAggregated {
+  VehicleStatsAggregator.VehicleStats aggregated = 1;
+  VehicleStatsAggregator.VehicleMaxStats max = 2;
+}

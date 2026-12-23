@@ -1,0 +1,303 @@
+// dossier3.proto  package=
+syntax = "proto3";
+import "TimelinePointTypes.proto";
+message Dossier3 {
+  uint32 version = 1;
+  Dossier3.A7x7 a7x7 = 2;
+  Dossier3.Tournament tournament = 3;
+  Dossier3.Mouse mouse = 4;
+  Dossier3.Achievements achievements = 5;
+  Dossier3.SingleAchievements singleAchievements = 6;
+  Dossier3.Max7x7 max7x7 = 7;
+  Dossier3.Total total = 8;
+  repeated Dossier3.VehTypeFrags vehTypeFrags = 9;
+  repeated Dossier3.A7x7Cut a7x7Cut = 10;
+  repeated uint32 rareAchievements = 11;
+  repeated uint32 inscriptions = 12;
+  repeated uint32 emblems = 13;
+  repeated uint32 camouflages = 14;
+  repeated Dossier3.PopUp popUps = 15;
+  bool disableDependencies = 16;
+  Dossier3.Type type = 17;
+  Dossier3.RatingBattles ratingBattles = 19;
+  repeated Dossier3.A7x7Cut ratingBattlesCut = 20;
+  map<uint32, uint32> templateAchievements = 21;
+  repeated Dossier3.A7x7Cut ratingBattlesSeasonCut = 22;
+  Dossier3.BattleSegments battleSegments = 23;
+  Dossier3.TurboBattleStats turboBattles = 24;
+  uint32 subversion = 25;
+  Dossier3.Rank rank = 26;
+  Dossier3.SellState sellState = 27;
+  Dossier3.GunMarksInfo gunMarks = 28;
+  Dossier3.Arcade arcade = 29;
+  message A7x7 {
+    uint32 xp = 101;
+    uint32 battlesCount = 102;
+    uint32 wins = 103;
+    uint32 losses = 104;
+    uint32 survivedBattles = 105;
+    uint32 winAndSurvived = 106;
+    uint32 frags = 107;
+    uint32 frags8p = 108;
+    uint32 shots = 109;
+    uint32 directHits = 110;
+    uint32 spotted = 111;
+    uint32 damageDealt = 112;
+    uint32 damageReceived = 113;
+    uint32 capturePoints = 114;
+    uint32 droppedCapturePoints = 115;
+    uint32 supremacyBattlesCount = 116;
+    uint32 winPointsEarned = 117;
+    uint32 winPointsStolen = 118;
+    uint32 potentialDamageReceived = 119;
+    uint32 squadBattlesCount = 120;
+  }
+  message Tournament {
+    uint32 xp = 201;
+    uint32 battlesCount = 202;
+    uint64 wins = 203;
+    uint32 losses = 204;
+    uint32 survivedBattles = 205;
+    uint64 frags = 206;
+    uint32 shots = 207;
+    uint32 directHits = 208;
+    uint32 spotted = 209;
+    uint32 damageDealt = 210;
+    uint32 damageReceived = 211;
+    uint32 capturePoints = 212;
+    uint32 droppedCapturePoints = 213;
+    uint32 potentialDamageReceived = 214;
+  }
+  message Mouse {
+    uint32 xp = 301;
+    uint32 battlesCount = 302;
+    uint64 wins = 303;
+    uint32 losses = 304;
+    uint32 survivedBattles = 305;
+    uint64 frags = 306;
+    uint32 shots = 307;
+    uint32 directHits = 308;
+    uint32 spotted = 309;
+    uint32 damageDealt = 310;
+    uint32 damageReceived = 311;
+    uint32 capturePoints = 312;
+    uint32 droppedCapturePoints = 313;
+    uint32 potentialDamageReceived = 314;
+  }
+  message RatingBattles {
+    double mmr = 1101;
+    double prevMmr = 1102;
+    uint32 xp = 1103;
+    uint32 battlesCount = 1104;
+    uint32 wins = 1105;
+    uint32 losses = 1106;
+    uint32 survivedBattles = 1107;
+    uint32 winAndSurvived = 1108;
+    uint32 frags = 1109;
+    uint32 frags8p = 1110;
+    uint32 shots = 1111;
+    uint32 directHits = 1112;
+    uint32 spotted = 1113;
+    uint32 damageDealt = 1114;
+    uint32 damageReceived = 1115;
+    uint32 capturePoints = 1116;
+    uint32 droppedCapturePoints = 1117;
+    uint32 supremacyBattlesCount = 1118;
+    uint32 winPointsEarned = 1119;
+    uint32 winPointsStolen = 1120;
+    uint32 calibrationBattlesLeft = 1121;
+    uint32 currentSeason = 1122;
+    double calibrationMmr = 1123;
+    double minMmr = 1124;
+    double maxMmr = 1125;
+    uint32 potentialDamageReceived = 1128;
+    repeated Dossier3.BattleResult calibrationBattlesResults = 1129;
+  }
+  message Achievements {
+    uint32 battleHeroes = 401;
+    uint32 fragsBeast = 402;
+    uint32 sniperSeries = 403;
+    uint32 maxSniperSeries = 404;
+    uint32 invincibleSeries = 405;
+    uint32 maxInvincibleSeries = 406;
+    uint32 diehardSeries = 407;
+    uint32 maxDiehardSeries = 408;
+    uint32 killingSeries = 409;
+    uint32 maxKillingSeries = 410;
+    uint32 piercingSeries = 411;
+    uint32 maxPiercingSeries = 412;
+    uint32 warrior = 413;
+    uint32 invader = 414;
+    uint32 sniper = 415;
+    uint32 defender = 416;
+    uint32 steelwall = 417;
+    uint32 supporter = 418;
+    uint32 scout = 419;
+    uint32 medalKay = 420;
+    uint32 medalCarius = 421;
+    uint32 medalKnispel = 422;
+    uint32 medalPoppel = 423;
+    uint32 medalAbrams = 424;
+    uint32 medalLeClerc = 425;
+    uint32 medalLavrinenko = 426;
+    uint32 medalEkins = 427;
+    uint32 medalOrlik = 429;
+    uint32 medalOskin = 430;
+    uint32 medalHalonen = 431;
+    uint32 medalBillotte = 433;
+    uint32 medalKolobanov = 434;
+    uint32 medalFadin = 435;
+    uint32 raider = 436;
+    uint32 kamikaze = 437;
+    uint32 beasthunter = 439;
+    uint32 mousebane = 440;
+    uint32 evileye = 441;
+    uint32 medalRadleyWalters = 442;
+    uint32 medalLafayettePool = 443;
+    uint32 medalBrunoPietro = 444;
+    uint32 medalTarczay = 445;
+    uint32 markOfMastery = 448;
+    uint32 medalLehvaslaiho = 449;
+    uint32 medalNikolas = 450;
+    uint32 fragsSinai = 451;
+    uint32 sinai = 452;
+    uint32 heroesOfRassenay = 453;
+    uint32 medalBrothersInArms = 454;
+    uint32 medalCrucialContribution = 455;
+    uint32 medalDeLanglade = 456;
+    uint32 bombardier = 458;
+    uint32 huntsman = 459;
+    uint32 sturdy = 461;
+    uint32 ironMan = 462;
+    uint32 luckyDevil = 463;
+    uint32 fragsPatton = 464;
+    uint32 pattonValley = 465;
+    uint32 memberBetaTest = 466;
+    uint32 jointVictoryCount = 467;
+    uint32 jointVictory = 468;
+    uint32 punisherCount = 469;
+    uint32 punisher = 470;
+    uint32 medalSupremacy = 471;
+    uint32 camper = 472;
+    uint32 mainGun = 473;
+    uint32 markOfMasteryI = 474;
+    uint32 markOfMasteryII = 475;
+    uint32 markOfMasteryIII = 476;
+    uint32 medalAlpha = 477;
+    uint32 medalOmega = 478;
+    uint32 medalAlphaAndOmega = 479;
+  }
+  message SingleAchievements {
+    bool titleSniper = 601;
+    bool invincible = 602;
+    bool diehard = 603;
+    bool handOfDeath = 604;
+    bool armorPiercer = 605;
+    bool cadet = 606;
+    bool firstBlood = 607;
+    bool firstVictory = 608;
+    bool androidTest = 609;
+    bool mechanicEngineer = 610;
+    bool tankExpert = 611;
+    bool mechanicEngineer0 = 612;
+    bool tankExpert0 = 613;
+    bool mechanicEngineer1 = 614;
+    bool tankExpert1 = 615;
+    bool mechanicEngineer2 = 616;
+    bool tankExpert2 = 617;
+    bool mechanicEngineer3 = 618;
+    bool tankExpert3 = 619;
+    bool mechanicEngineer4 = 620;
+    bool tankExpert4 = 621;
+    bool mechanicEngineer5 = 622;
+    bool tankExpert5 = 623;
+    bool mechanicEngineer6 = 624;
+    bool tankExpert6 = 625;
+    bool mechanicEngineer8 = 628;
+    bool tankExpert8 = 629;
+  }
+  message Max7x7 {
+    uint32 maxXP = 701;
+    uint32 maxFrags = 702;
+    uint32 maxXPVehicle = 703;
+    uint32 maxFragsVehicle = 704;
+    uint32 maxDamage = 705;
+    uint32 maxDamageVehicle = 706;
+    uint32 maxDamageArenaTypeId = 707;
+    uint32 maxDamageBattleTimeUtc = 708;
+  }
+  message Total {
+    uint32 lastBattleTime = 801;
+    uint32 battleLifeTime = 802;
+    uint32 treesCut = 803;
+    uint32 creationTime = 804;
+  }
+  message VehTypeFrags {
+    uint32 key = 901;
+    uint32 value = 902;
+  }
+  message A7x7Cut {
+    uint32 key = 1001;
+    repeated uint32 values = 1002;
+    double mmr = 1003;
+    uint64 damageDealt = 1004;
+    uint32 squadBattlesCount = 1005;
+    uint32 rank = 1006;
+    uint32 gunMarksType = 1007;
+  }
+  message PopUp {
+    string block = 2001;
+    string record = 2002;
+    uint32 value = 2003;
+  }
+  message BattleSegments {
+    repeated bool damage = 1202;
+    repeated bool mileage = 1203;
+    repeated bool ally_ramming = 1204;
+    repeated bool ping = 1205;
+    repeated bool lifetime = 1206;
+    repeated bool succeeded_hit = 1207;
+  }
+  message TurboBattleStats {
+    uint32 lastBattleFrameTime = 1;
+    repeated TimelinePointInt sessionLengthsPerDay = 2;
+    repeated TimelinePointStrSet nationsPerDay = 3;
+    repeated TimelinePointMapStrInt mapsPerDay = 4;
+    repeated TimelinePointInt damagePerDay = 5;
+    repeated TimelinePointInt winsPerDay = 6;
+    repeated TimelinePointInt summaryDamagePerDay = 7;
+    repeated TimelinePointBoolList turboBattles = 8;
+    repeated TimelinePointIntList damagePercentile = 9;
+    repeated TimelinePointInt battlesPerDay = 10;
+  }
+  message Rank {
+    bool enabled = 1;
+    uint32 level = 2;
+    uint32 points = 3;
+    map<uint32, uint32> actionProgress = 4;
+    bool visible = 5;
+  }
+  message SellState {
+    uint64 date = 1;
+    map<string, uint32> buybackPrice = 2;
+  }
+  message GunMarksInfo {
+    uint32 type = 1;
+    uint32 percentile = 2;
+    uint32 currAvgDamage = 3;
+    uint32 currTarget = 4;
+  }
+  message Arcade {
+    map<uint32, Dossier3.A7x7> allStats = 1;
+    map<uint32, Dossier3.Max7x7> maxStats = 3;
+  }
+  enum BattleResult {
+    WIN = 0;
+    LOSE = 1;
+    DRAW = 2;
+  }
+  enum Type {
+    VEHICLE = 0;
+    ACCOUNT = 1;
+  }
+}

@@ -1,0 +1,17 @@
+// ReplayMeta.proto  package=
+syntax = "proto3";
+message ReplayMeta {
+  string version = 1;
+  string title = 2;
+  uint64 dbid = 3;
+  string player_name = 4;
+  uint64 battle_start_time = 5;
+  string player_vehicle_name = 6;
+  string map_name = 7;
+  uint64 arena_unique_id = 8;
+  float battle_duration = 9;
+  int32 vehicle_comp_descriptor = 10;
+  int32 camouflage_id = 11;
+  int32 map_id = 12;
+  int32 arena_bonus_type = 13;
+}

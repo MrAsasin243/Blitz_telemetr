@@ -1,0 +1,6 @@
+// HintsDiary.proto  package=Proto
+syntax = "proto3";
+message HintsDiary {
+  map<string, int32> hintShowCount = 1;
+  bool isShellTypeSelectorAvailable = 2;
+}

@@ -1,0 +1,99 @@
+// CloudAnalyticsEventsPb.proto  package=CloudAnalyticsEventsPb
+syntax = "proto3";
+import "CloudAnalyticsEventsPbV2.proto";
+enum GpuFamily {
+  GPU_POWERVR_IOS = 0;
+  GPU_POWERVR_ANDROID = 1;
+  GPU_TEGRA = 2;
+  GPU_MALI = 3;
+  GPU_ADRENO = 4;
+  GPU_DX11 = 5;
+  GPU_ORIGIN = 6;
+  GPU_INVALID = 127;
+}
+enum Platform {
+  PLATFORM_MACOS = 0;
+  PLATFORM_IOS = 1;
+  PLATFORM_IOS_SIMULATOR = 2;
+  PLATFORM_ANDROID = 3;
+  PLATFORM_WIN32 = 4;
+  PLATFORM_DESKTOP_WIN_UAP = 5;
+  PLATFORM_PHONE_WIN_UAP = 6;
+  PLATFORM_LINUX = 7;
+  PLATFORM_UNKNOWN_VALUE = 8;
+}
+message AppInfo {
+  string udid = 1;
+  string app_version = 2;
+  string runtime_id = 3;
+  string runtime_ts = 4;
+  string app_build = 5;
+}
+message StoreAndPlatformInfo {
+  CloudAnalyticsEventsPb.Platform platform_id = 1;
+  CloudAnalyticsEventsPb.StoreAndPlatformInfo.StoreID store_id = 2;
+  string platform_name = 3;
+  string store_name = 4;
+  enum StoreID {
+    APPLE_IOS = 0;
+    APPLE_MACOS = 1;
+    MICROSOFT_WIN10 = 2;
+    STEAM_WIN32 = 3;
+    STEAM_MACOS = 4;
+    GOOGLE_PLAY = 5;
+    SAMSUNG = 6;
+    YANKEES = 7;
+    CAFE_BAZAAR = 8;
+    MOBONGO = 9;
+    APTOIDE = 10;
+    FLEXION = 11;
+    reserved = 12;
+    NintendoEShop = 13;
+    RuStore = 14;
+    FIRST_OTHER = 15;
+  }
+}
+message SessionInfo {
+  int64 spa_id = 1;
+  string realm = 2;
+}
+message BaseEventData {
+  string event_name = 1;
+  int32 msg_counter = 3;
+  string ts = 4;
+}
+message IdNameValue {
+  int32 id = 1;
+  string name = 2;
+}
+message ShowMessagePlacement {
+  int32 id = 1;
+  string name = 2;
+  int64 arena_id = 3;
+}
+message AppShowMsg {
+  CloudAnalyticsEventsPb.BaseEventData base = 1;
+  CloudAnalyticsEventsPb.AppInfo app_info = 2;
+  CloudAnalyticsEventsPb.SessionInfo session_info = 3;
+  CloudAnalyticsEventsPb.StoreAndPlatformInfo store_and_platform_info = 4;
+  CloudAnalyticsEventsPb.IdNameValue msg_type = 5;
+  CloudAnalyticsEventsPb.IdNameValue msg_content = 6;
+  CloudAnalyticsEventsPb.ShowMessagePlacement placement = 7;
+  string adv_id = 8;
+  string client_language = 9;
+  string country_by_tz = 10;
+  int32 shown_sec = 11;
+  string closed_by = 12;
+  string trigger = 13;
+}
+message EventsCache {
+  repeated CloudAnalyticsEventsPb.EventsCache.EventItem items = 1;
+  int64 new_id = 2;
+  CloudAnalyticsEventsPbV2.AppDeviceInfoV2 last_app_device_info_v2 = 5;
+  message EventItem {
+    int64 id = 1;
+    // oneof event
+    CloudAnalyticsEventsPb.AppShowMsg app_show_msg = 35;
+    CloudAnalyticsEventsPbV2.Event event_v2 = 38;
+  }
+}

@@ -1,0 +1,6 @@
+// StorageBadgeSystemCacheData.proto  package=
+syntax = "proto3";
+message StorageBadgeSystemCacheData {
+  bool storageButtonHasBadge = 1;
+  map<int32, int32> itemsBadges = 2;
+}

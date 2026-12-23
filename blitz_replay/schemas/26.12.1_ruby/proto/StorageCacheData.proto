@@ -1,0 +1,11 @@
+// StorageCacheData.proto  package=
+syntax = "proto3";
+message StorageCacheData {
+  StorageCacheData.eStorageTab lastSelectedTab = 1;
+  enum eStorageTab {
+    Boosters = 0;
+    Appearance = 1;
+    Certificates = 2;
+    Other = 3;
+  }
+}

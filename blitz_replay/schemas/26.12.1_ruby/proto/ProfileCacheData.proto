@@ -1,0 +1,7 @@
+// ProfileCacheData.proto  package=
+syntax = "proto3";
+message ProfileCacheData {
+  bool show_infobutton_records_animation = 1;
+  bool show_infobutton_stats_animation = 2;
+  bool show_infobutton_coefficients_animation = 3;
+}

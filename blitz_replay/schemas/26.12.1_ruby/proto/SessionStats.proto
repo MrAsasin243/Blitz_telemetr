@@ -1,0 +1,66 @@
+// SessionStats.proto  package=
+syntax = "proto3";
+enum SessionStatus {
+  ACTIVE = 0;
+  PAUSED = 1;
+  FINISHED = 2;
+}
+message BattleStats {
+  uint32 battlesCount = 1;
+  uint32 wins = 2;
+  uint32 losses = 3;
+  uint64 damageDealt = 4;
+  uint64 damageReceived = 5;
+  uint64 potentialEnemyDamage = 6;
+  uint64 alliesDamageHelped = 7;
+  uint64 shots = 8;
+  uint64 hits = 9;
+  uint32 battlesSurvived = 10;
+  uint32 kills = 11;
+  uint32 damagedVehicles = 12;
+  uint32 spotted = 13;
+  uint32 pureXP = 14;
+}
+message Economics {
+  int64 credits = 1;
+  int32 gold = 2;
+  uint64 freeXP = 3;
+  uint64 xp = 4;
+}
+message Medals {
+  uint32 markOfMastery = 1;
+  uint32 markOfMasteryI = 2;
+  uint32 markOfMasteryII = 3;
+  uint32 markOfMasteryIII = 4;
+}
+message VehicleStats {
+  BattleStats battleStats = 1;
+  uint32 regularBattles = 2;
+  uint32 ratingBattles = 3;
+}
+message GameModeStats {
+  BattleStats battleStats = 1;
+  Economics economics = 2;
+  Medals medals = 3;
+}
+message Stats {
+  map<uint32, GameModeStats> gameModeStats = 1;
+  map<uint32, VehicleStats> vehicleStats = 2;
+}
+message Session {
+  string name = 1;
+  int64 startDate = 2;
+  int64 endDate = 3;
+  SessionStatus status = 4;
+  Stats stats = 5;
+  bool isFavourite = 6;
+  int64 activeTime = 7;
+}
+message AllSessions {
+  repeated Session sessions = 1;
+}
+message SessionStats {
+  // oneof update_message
+  Session activeSession = 1;
+  AllSessions allSessions = 2;
+}

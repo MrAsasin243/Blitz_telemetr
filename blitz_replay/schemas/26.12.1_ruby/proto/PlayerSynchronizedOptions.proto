@@ -1,0 +1,6 @@
+// PlayerSynchronizedOptions.proto  package=
+syntax = "proto3";
+message PlayerSynchronizedOptions_Proto {
+  uint64 version = 1;
+  repeated string tankName = 2;
+}

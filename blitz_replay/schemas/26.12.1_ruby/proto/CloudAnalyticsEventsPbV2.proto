@@ -1,0 +1,677 @@
+// CloudAnalyticsEventsPbV2.proto  package=CloudAnalyticsEventsPbV2
+syntax = "proto3";
+import "google/protobuf/any.proto";
+enum EventType {
+  EVENT_TYPE_UNSPECIFIED = 0;
+  EVENT_TYPE_INITIAL = 1;
+  EVENT_TYPE_RESULT = 2;
+  EVENT_TYPE_TECHNICAL = 3;
+}
+enum FunnelId {
+  FUNNEL_ID_UNSPECIFIED = 0;
+  FUNNEL_ID_SPLASH_SCREEN = 10;
+  FUNNEL_ID_TAP_TO_PLAY = 20;
+  FUNNEL_ID_TUTORIAL_HANGAR = 30;
+}
+enum StepId {
+  STEP_ID_UNSPECIFIED = 0;
+  STEP_ID_SPLASH_SCREEN = 100;
+  STEP_ID_CUSTOM_OFFERS_CONSENT = 150;
+  STEP_ID_EULA = 200;
+  STEP_ID_LICENSE_AGREEMENT = 210;
+  STEP_ID_PRIVACY_POLICY = 220;
+  STEP_ID_APPSFLYER_INITIALIZATION_COMPLETED = 230;
+  STEP_ID_SELECT_REALM = 300;
+  STEP_ID_ERROR = 400;
+  STEP_ID_TAP_TO_PLAY = 500;
+  STEP_ID_REGISTER_SOCIAL = 501;
+  STEP_ID_WGID_EXISTS = 502;
+  STEP_ID_CAPTCHA = 510;
+  STEP_ID_REGISTER_OR_LOGIN = 540;
+  STEP_ID_WGID_REGISTER = 550;
+  STEP_ID_CHOOSE_NICKNAME = 560;
+  STEP_ID_TOKEN2_RECEIVED = 580;
+  STEP_ID_TUTORIAL_HANGAR = 710;
+  STEP_ID_HANGAR = 720;
+}
+enum SmartDlcErrorCategory {
+  DLC_MANAGER_ERROR = 0;
+  CDN_ERROR = 1;
+  FREE_SPACE_ERROR = 2;
+  PACK_MISSED_FOR_BATTLE = 3;
+  CDN_TESTING_INFO = 4;
+  CND_CHOOSEN = 5;
+}
+enum GraphicsOptionsEventType {
+  START = 0;
+  OLD = 1;
+  NEW = 2;
+  AUTODETECT = 3;
+}
+message Event {
+  CloudAnalyticsEventsPbV2.Meta meta = 1;
+  google.protobuf.Any data = 2;
+}
+message Meta {
+  string ts = 1;
+  string msg_id = 2;
+  string env = 3;
+  string sender = 4;
+  string name = 5;
+  string version = 6;
+}
+message AppDataGroup {
+  string udid = 1;
+  string app_version = 2;
+  string app_build = 3;
+  string runtime_ts = 4;
+  string runtime_id = 5;
+}
+message DeviceDataGroup {
+  string os_name = 1;
+  string os_version = 2;
+  string device_vendor = 3;
+  string device_model = 4;
+  string network = 5;
+}
+message DistributionDataGroup {
+  int32 platform_id = 1;
+  string platform_name = 2;
+  int32 store_id = 3;
+  string store_name = 4;
+  string channel_name = 5;
+}
+message InstallDataGroup {
+  string first_open_ts = 1;
+  int32 is_first_open = 2;
+}
+message MarketingDataGroup {
+  string advertising_id = 1;
+}
+message TechHwDataGroup {
+  int32 ram_size_mb = 1;
+  string cpu_arch = 2;
+  string cpu_model = 3;
+  float height_inch = 4;
+  int32 height_pix = 5;
+  float width_inch = 6;
+  int32 width_pix = 7;
+  int32 gpu_family = 8;
+  string gpu_model = 9;
+}
+message SessionDataGroup {
+  string realm = 1;
+  string client_ip = 2;
+  string country_by_tz = 3;
+  int64 spa_id = 4;
+}
+message RequestDataGroup {
+  string ts_request = 1;
+  string request_url = 2;
+  string request_msg = 3;
+  int32 repeat_number = 4;
+  int32 total_requests = 5;
+}
+message ResponseDataGroup {
+  string ts_response = 1;
+  int32 response_code = 2;
+  string response_msg = 3;
+  int32 wait_time_ms = 4;
+}
+message IdNamePair {
+  int32 id = 1;
+  string name = 2;
+}
+message AppLaunchV2 {
+  CloudAnalyticsEventsPbV2.AppDataGroup dg_app = 1;
+  CloudAnalyticsEventsPbV2.InstallDataGroup dg_install = 2;
+  CloudAnalyticsEventsPbV2.DistributionDataGroup dg_distribution = 3;
+  CloudAnalyticsEventsPbV2.MarketingDataGroup dg_marketing = 4;
+  CloudAnalyticsEventsPbV2.DeviceDataGroup dg_device = 5;
+  string client_language = 6;
+}
+message AppTransactionLogV2 {
+  CloudAnalyticsEventsPbV2.AppDataGroup dg_app = 1;
+  CloudAnalyticsEventsPbV2.SessionDataGroup dg_session = 2;
+  CloudAnalyticsEventsPbV2.DistributionDataGroup dg_distribution = 3;
+  string description = 4;
+  string product_id = 5;
+  string purchase_time = 6;
+  int32 status_primary = 7;
+  string status_primary_str = 8;
+  int32 status_secondary = 9;
+  string status_secondary_str = 10;
+  string transaction_id = 11;
+  string ui_source = 12;
+}
+message TechHwInfoV3 {
+  CloudAnalyticsEventsPbV2.AppDataGroup dg_app = 1;
+  CloudAnalyticsEventsPbV2.SessionDataGroup dg_session = 2;
+  CloudAnalyticsEventsPbV2.DistributionDataGroup dg_distribution = 3;
+  CloudAnalyticsEventsPbV2.DeviceDataGroup dg_device = 4;
+  CloudAnalyticsEventsPbV2.TechHwDataGroup dg_tech_hw = 5;
+  int32 gpu_astc_textures_supported = 6;
+  int32 gpu_feature_level = 7;
+  int32 gpu_gl_extension_color_fetch = 8;
+  int32 gpu_gl_extension_depth_fetch = 9;
+  string render_api = 11;
+  int32 gpu_max_texture_size = 12;
+  int32 gpu_max_vertex_attributes_count = 13;
+  int32 gpu_is_instancing_supported = 14;
+  string device_tier = 15;
+  string os_arch = 16;
+}
+message BattleStatsV2 {
+  CloudAnalyticsEventsPbV2.AppDataGroup dg_app = 1;
+  CloudAnalyticsEventsPbV2.SessionDataGroup dg_session = 2;
+  CloudAnalyticsEventsPbV2.DistributionDataGroup dg_distribution = 3;
+  CloudAnalyticsEventsPbV2.MarketingDataGroup dg_marketing = 4;
+  CloudAnalyticsEventsPbV2.DeviceDataGroup dg_device = 5;
+  CloudAnalyticsEventsPbV2.TechHwDataGroup dg_tech_hw = 6;
+  int32 after_map_loading = 7;
+  int32 after_tanks_loading = 8;
+  int64 arena_id = 9;
+  int32 connection_type = 10;
+  repeated float frames_distribution = 11;
+  int32 initial_loading = 13;
+  int32 is_rooted = 14;
+  repeated float loginapp_ping_distribution = 15;
+  int32 map_loading = 16;
+  int64 memory_in_use = 17;
+  string operator_name = 22;
+  repeated float packet_loss_distribution = 23;
+  repeated float packets_delay_distribution = 24;
+  repeated float ping_distribution = 25;
+  int64 resident_memory = 26;
+  int32 tanks_loading = 27;
+  float total_time = 28;
+  int32 wait_server = 30;
+}
+message GgmItemsMapV2 {
+  CloudAnalyticsEventsPbV2.AppDataGroup dg_app = 1;
+  CloudAnalyticsEventsPbV2.SessionDataGroup dg_session = 2;
+  CloudAnalyticsEventsPbV2.DistributionDataGroup dg_distribution = 3;
+  int32 ggm_counter = 4;
+  repeated int32 ggm_item_ids = 5;
+  int32 leftover_counter = 6;
+  repeated int32 leftover_item_ids = 7;
+  string mapping_error = 8;
+  string ts_response = 9;
+}
+message GgmGiftListV1 {
+  CloudAnalyticsEventsPbV2.AppDataGroup dg_app = 1;
+  CloudAnalyticsEventsPbV2.SessionDataGroup dg_session = 2;
+  CloudAnalyticsEventsPbV2.DeviceDataGroup dg_device = 3;
+  string gift_list = 4;
+  string gift_list_hash = 5;
+}
+message GgmItemListRequestV2 {
+  CloudAnalyticsEventsPbV2.AppDataGroup dg_app = 1;
+  CloudAnalyticsEventsPbV2.SessionDataGroup dg_session = 2;
+  CloudAnalyticsEventsPbV2.RequestDataGroup dg_request = 3;
+}
+message GgmItemListResponseV2 {
+  CloudAnalyticsEventsPbV2.AppDataGroup dg_app = 1;
+  CloudAnalyticsEventsPbV2.SessionDataGroup dg_session = 2;
+  CloudAnalyticsEventsPbV2.ResponseDataGroup dg_response = 3;
+  int32 items_count = 4;
+}
+message GgmAuthRequestV2 {
+  CloudAnalyticsEventsPbV2.AppDataGroup dg_app = 1;
+  CloudAnalyticsEventsPbV2.SessionDataGroup dg_session = 2;
+  CloudAnalyticsEventsPbV2.RequestDataGroup dg_request = 3;
+}
+message GgmAuthResponseV2 {
+  CloudAnalyticsEventsPbV2.AppDataGroup dg_app = 1;
+  CloudAnalyticsEventsPbV2.SessionDataGroup dg_session = 2;
+  CloudAnalyticsEventsPbV2.ResponseDataGroup dg_response = 3;
+}
+message LogPrmpOfferV3 {
+  CloudAnalyticsEventsPbV2.AppDataGroup dg_app = 1;
+  CloudAnalyticsEventsPbV2.SessionDataGroup dg_session = 2;
+  CloudAnalyticsEventsPbV2.DistributionDataGroup dg_distribution = 3;
+  int32 is_onetime = 4;
+  int32 lifetime = 5;
+  string offer_id = 6;
+  string offer_name = 7;
+  string offer_type = 8;
+  CloudAnalyticsEventsPbV2.IdNamePair step = 9;
+  CloudAnalyticsEventsPbV2.IdNamePair delete_reason = 10;
+  CloudAnalyticsEventsPbV2.IdNamePair placement = 11;
+  CloudAnalyticsEventsPbV2.IdNamePair status = 12;
+  repeated CloudAnalyticsEventsPbV2.LogPrmpOfferV3.BundleInfo description = 13;
+  message BundleInfo {
+    int32 bundle_id = 1;
+    float default_price = 2;
+    string default_currency = 3;
+  }
+}
+message AdvertisingEventV3 {
+  CloudAnalyticsEventsPbV2.AppDataGroup dg_app = 1;
+  CloudAnalyticsEventsPbV2.SessionDataGroup dg_session = 2;
+  CloudAnalyticsEventsPbV2.MarketingDataGroup dg_marketing = 3;
+  CloudAnalyticsEventsPbV2.DeviceDataGroup dg_device = 4;
+  string mediator = 5;
+  string view_id = 6;
+  CloudAnalyticsEventsPbV2.IdNamePair step = 7;
+  CloudAnalyticsEventsPbV2.IdNamePair status = 8;
+  CloudAnalyticsEventsPbV2.IdNamePair placement = 9;
+  int32 is_spa_allow_personalized_ad = 10;
+}
+message AppLoginFlowV3 {
+  CloudAnalyticsEventsPbV2.AppDataGroup dg_app = 1;
+  CloudAnalyticsEventsPbV2.MarketingDataGroup dg_marketing = 2;
+  CloudAnalyticsEventsPbV2.InstallDataGroup dg_install = 3;
+  CloudAnalyticsEventsPbV2.DistributionDataGroup dg_distribution = 4;
+  CloudAnalyticsEventsPbV2.DeviceDataGroup dg_device = 5;
+  string realm = 6;
+  int64 spa_id = 7;
+  string client_language = 8;
+  int32 is_success = 9;
+  CloudAnalyticsEventsPbV2.IdNamePair step = 10;
+  CloudAnalyticsEventsPbV2.AppLoginFlowV3.InitialState initial_state = 11;
+  CloudAnalyticsEventsPbV2.AppLoginFlowV3.Result result = 12;
+  message InitialState {
+    string realm = 1;
+    string label = 2;
+    repeated string login_options = 3;
+    int32 is_email_predefined = 4;
+    int32 is_nickname_predefined = 5;
+    int32 is_captcha_shown = 6;
+    string login_via = 7;
+    int32 err_id = 8;
+    string err_msg = 9;
+    int32 need_mb = 10;
+    int32 device_free_mb = 11;
+    int32 sd_free_mb = 12;
+    string detected_country = 13;
+  }
+  message Result {
+    string realm = 1;
+    string label = 2;
+    int32 err_id = 3;
+    string err_msg = 4;
+    string login_via = 5;
+    string go_to = 6;
+    int32 is_email_changed = 7;
+    int32 is_nickname_changed = 8;
+    int32 response = 9;
+    string chosen_country = 10;
+    string chosen_dob = 11;
+  }
+}
+message AppLoginV1 {
+  CloudAnalyticsEventsPbV2.AppDataGroup dg_app = 1;
+  CloudAnalyticsEventsPbV2.MarketingDataGroup dg_marketing = 2;
+  CloudAnalyticsEventsPbV2.InstallDataGroup dg_install = 3;
+  CloudAnalyticsEventsPbV2.DistributionDataGroup dg_distribution = 4;
+  CloudAnalyticsEventsPbV2.DeviceDataGroup dg_device = 5;
+  // oneof optional_client_language
+  string client_language = 6;
+  CloudAnalyticsEventsPbV2.StepId step_id = 7;
+  CloudAnalyticsEventsPbV2.EventType event_type = 8;
+  // oneof optional_funnel_id
+  int32 funnel_id = 9;
+  repeated CloudAnalyticsEventsPbV2.KeyStringValue step_fields = 10;
+}
+message KeyStringValue {
+  string key = 1;
+  string value = 2;
+}
+message AppSteamInventoryV2 {
+  CloudAnalyticsEventsPbV2.AppDataGroup dg_app = 1;
+  CloudAnalyticsEventsPbV2.SessionDataGroup dg_session = 2;
+  CloudAnalyticsEventsPbV2.InstallDataGroup dg_install = 3;
+  CloudAnalyticsEventsPbV2.RequestDataGroup dg_request = 4;
+  CloudAnalyticsEventsPbV2.ResponseDataGroup dg_response = 5;
+  int64 steam_id = 6;
+  CloudAnalyticsEventsPbV2.IdNamePair step = 7;
+  repeated CloudAnalyticsEventsPbV2.AppSteamInventoryV2.CacheState cache_state = 8;
+  message CacheState {
+    int32 inventory_itemdefid = 1;
+    int64 steam_id = 2;
+    int64 spa_id = 3;
+    string initial_state = 4;
+    string updated_state = 5;
+  }
+}
+message AppDataGroupTestV1 {
+  CloudAnalyticsEventsPbV2.AppDataGroup dg_app = 1;
+}
+message DeviceDataGroupTestV1 {
+  CloudAnalyticsEventsPbV2.DeviceDataGroup dg_device = 1;
+}
+message DistributionDataGroupTestV1 {
+  CloudAnalyticsEventsPbV2.DistributionDataGroup dg_distribution = 1;
+}
+message InstallDataGroupTestV1 {
+  CloudAnalyticsEventsPbV2.InstallDataGroup dg_install = 1;
+}
+message MarketingDataGroupTestV1 {
+  CloudAnalyticsEventsPbV2.MarketingDataGroup dg_marketing = 1;
+}
+message TechHwDataGroupTestV1 {
+  CloudAnalyticsEventsPbV2.TechHwDataGroup dg_tech_hw = 1;
+}
+message SessionDataGroupTestV1 {
+  CloudAnalyticsEventsPbV2.SessionDataGroup dg_session = 1;
+}
+message AppSessionV2 {
+  CloudAnalyticsEventsPbV2.AppDataGroup dg_app = 1;
+  CloudAnalyticsEventsPbV2.SessionDataGroup dg_session = 2;
+  CloudAnalyticsEventsPbV2.DistributionDataGroup dg_distribution = 3;
+  int32 is_push_enabled = 4;
+}
+message ExtraTutorialData {
+  int32 id = 1;
+  string msg = 2;
+  int32 vehicle_switching_count = 3;
+}
+message AppTutorialV3 {
+  CloudAnalyticsEventsPbV2.AppDataGroup dg_app = 1;
+  CloudAnalyticsEventsPbV2.SessionDataGroup dg_session = 2;
+  CloudAnalyticsEventsPbV2.InstallDataGroup dg_install = 3;
+  CloudAnalyticsEventsPbV2.DistributionDataGroup dg_distribution = 4;
+  CloudAnalyticsEventsPbV2.MarketingDataGroup dg_marketing = 5;
+  CloudAnalyticsEventsPbV2.DeviceDataGroup dg_device = 6;
+  CloudAnalyticsEventsPbV2.IdNamePair step = 7;
+  CloudAnalyticsEventsPbV2.ExtraTutorialData extra = 8;
+  string client_language = 9;
+}
+message AppDeviceInfoV2 {
+  CloudAnalyticsEventsPbV2.AppDataGroup dg_app = 1;
+  CloudAnalyticsEventsPbV2.SessionDataGroup dg_session = 2;
+  CloudAnalyticsEventsPbV2.DistributionDataGroup dg_distribution = 3;
+  CloudAnalyticsEventsPbV2.MarketingDataGroup dg_marketing = 4;
+  CloudAnalyticsEventsPbV2.DeviceDataGroup dg_device = 5;
+  CloudAnalyticsEventsPbV2.TechHwDataGroup dg_tech_hw = 6;
+  int32 is_rooted = 8;
+}
+message SmartDlcPackSizeInfo {
+  int32 total_size_mb = 2;
+  int32 downloaded_size_mb = 3;
+}
+message SmartDlcQueueSizeInfo {
+  int32 queue_size_downloaded_mb = 1;
+  int32 queue_size_total_mb = 2;
+}
+message SmartDlcPackInfo {
+  string pack_name = 2;
+}
+message SmartDlcStepInfoV1 {
+  CloudAnalyticsEventsPbV2.SmartDlcPackInfo pack_info = 1;
+  CloudAnalyticsEventsPbV2.SmartDlcPackSizeInfo pack_size_info = 2;
+  CloudAnalyticsEventsPbV2.SmartDlcQueueSizeInfo queue_info = 3;
+  repeated int32 level_status = 4;
+  string cdn_host = 5;
+}
+message SmartDlcStepOptionsInfoV1 {
+  CloudAnalyticsEventsPbV2.SmartDlcQueueSizeInfo queue_info = 1;
+  repeated int32 level_status = 2;
+  string cdn_host = 3;
+  map<string, int32> options_state = 4;
+  CloudAnalyticsEventsPbV2.SmartDlcStepOptionsInfoV1.OldOptionValue option_old = 5;
+  message OldOptionValue {
+    string name = 1;
+    int32 value = 2;
+  }
+}
+message SmartDlcStepQueueFinishedInfoV1 {
+  string cdn_host = 1;
+  repeated int32 level_status = 2;
+  int32 resource_size_mb = 3;
+  int32 storage_size_mb = 4;
+}
+message SmartDlcStepFreeSpaceInfoV1 {
+  string cdn_host = 1;
+  repeated int32 level_status = 2;
+  int32 resource_size_mb = 3;
+  int32 storage_size_mb = 4;
+}
+message SmartDlcStepErrorInfoV1 {
+  string cdn_host = 1;
+  repeated int32 level_status = 2;
+  int32 resource_size_mb = 3;
+  int32 storage_size_mb = 4;
+  int32 error_code = 5;
+  string dlc_state = 6;
+  CloudAnalyticsEventsPbV2.SmartDlcQueueSizeInfo queue_info = 7;
+}
+message AppSmartDlcV2 {
+  CloudAnalyticsEventsPbV2.AppDataGroup dg_app = 1;
+  CloudAnalyticsEventsPbV2.DeviceDataGroup dg_device = 2;
+  CloudAnalyticsEventsPbV2.DistributionDataGroup dg_distribution = 3;
+  CloudAnalyticsEventsPbV2.InstallDataGroup dg_install = 4;
+  CloudAnalyticsEventsPbV2.MarketingDataGroup dg_marketing = 5;
+  CloudAnalyticsEventsPbV2.SessionDataGroup session_info = 6;
+  CloudAnalyticsEventsPbV2.IdNamePair step = 7;
+  // oneof step_details
+  CloudAnalyticsEventsPbV2.SmartDlcStepInfoV1 pack_info_step = 8;
+  CloudAnalyticsEventsPbV2.SmartDlcStepOptionsInfoV1 options_info = 9;
+  CloudAnalyticsEventsPbV2.SmartDlcStepQueueFinishedInfoV1 queue_finished_info = 10;
+  CloudAnalyticsEventsPbV2.SmartDlcStepFreeSpaceInfoV1 free_space_info = 11;
+  CloudAnalyticsEventsPbV2.SmartDlcStepErrorInfoV1 error_info = 12;
+}
+message SmartDlcCdnParameters {
+  int32 algorithm_version = 1;
+  float max_speed = 2;
+  float weight_speed = 3;
+  float max_price = 4;
+  float weight_price = 5;
+}
+message SmartDlcCdnTestInfo {
+  string url = 1;
+  bool is_available = 2;
+  int32 response_time_ms = 3;
+  bool is_the_best = 4;
+  float score = 5;
+  float speed = 6;
+  float price = 7;
+}
+message AppSmartDlcCdnSelectionV1 {
+  CloudAnalyticsEventsPbV2.AppDataGroup dg_app = 1;
+  CloudAnalyticsEventsPbV2.DeviceDataGroup dg_device = 2;
+  string country_by_tz = 3;
+  string realm = 4;
+  CloudAnalyticsEventsPbV2.SmartDlcCdnParameters parameters = 5;
+  repeated CloudAnalyticsEventsPbV2.SmartDlcCdnTestInfo test_infos = 6;
+}
+message AppErrSmartDlcV2 {
+  CloudAnalyticsEventsPbV2.AppDataGroup dg_app = 1;
+  CloudAnalyticsEventsPbV2.SessionDataGroup dg_session = 2;
+  CloudAnalyticsEventsPbV2.ResponseDataGroup dg_response = 3;
+  CloudAnalyticsEventsPbV2.SmartDlcErrorCategory category = 4;
+  string description = 5;
+  string pack_name = 6;
+  int32 type = 7;
+}
+message GgmPreorderV2 {
+  CloudAnalyticsEventsPbV2.AppDataGroup dg_app = 1;
+  CloudAnalyticsEventsPbV2.SessionDataGroup dg_session = 2;
+  CloudAnalyticsEventsPbV2.DistributionDataGroup dg_distribution = 3;
+  CloudAnalyticsEventsPbV2.RequestDataGroup dg_request = 4;
+  CloudAnalyticsEventsPbV2.ResponseDataGroup dg_response = 5;
+  int64 order_id = 6;
+}
+message AppUserEventV2 {
+  CloudAnalyticsEventsPbV2.AppDataGroup dg_app = 1;
+  CloudAnalyticsEventsPbV2.SessionDataGroup dg_session = 2;
+  CloudAnalyticsEventsPbV2.DistributionDataGroup dg_distribution = 3;
+  string user_event = 4;
+  map<string, string> event_data = 5;
+}
+message HudOptions {
+  CloudAnalyticsEventsPbV2.HudOptions.MinimapSize minimap_size = 1;
+  CloudAnalyticsEventsPbV2.HudOptions.DamageMarkerStyle damage_marker_style = 2;
+  bool show_minimap = 3;
+  bool driver_direction_indication = 4;
+  bool rangefinder = 5;
+  bool minimap_commands = 6;
+  bool reload_timer = 7;
+  bool skills_display = 8;
+  bool allies_cooldown_team_panel = 9;
+  bool show_ribbons = 10;
+  CloudAnalyticsEventsPbV2.HudOptions.Aim current_aim = 11;
+  CloudAnalyticsEventsPbV2.HudOptions.DetailedDamageResultStyle current_damage_feedback_style = 12;
+  CloudAnalyticsEventsPbV2.HudOptions.CameraAim current_camera_aim = 13;
+  CloudAnalyticsEventsPbV2.HudOptions.InfoAim current_info_aim = 14;
+  CloudAnalyticsEventsPbV2.HudOptions.SpreadAim current_spread_aim = 15;
+  CloudAnalyticsEventsPbV2.HudOptions.AutoAim current_auto_aim = 16;
+  enum MinimapSize {
+    _1X = 0;
+    _2X = 1;
+    _3X = 2;
+  }
+  enum DamageMarkerStyle {
+    ROUND = 0;
+    RAY = 1;
+  }
+  enum Aim {
+    Aim0 = 0;
+    Aim1 = 1;
+    Aim2 = 2;
+  }
+  enum CameraAim {
+    CameraAim0 = 0;
+    CameraAim1 = 1;
+    CameraAim2 = 2;
+    CameraAim3 = 3;
+    CameraAim4 = 4;
+    CameraAim5 = 5;
+  }
+  enum InfoAim {
+    InfoAim0 = 0;
+    InfoAim1 = 1;
+    InfoAim2 = 2;
+    InfoAim3 = 3;
+  }
+  enum SpreadAim {
+    SpreadAim0 = 0;
+    SpreadAim1 = 1;
+    SpreadAim2 = 2;
+  }
+  enum AutoAim {
+    AutoAim0 = 0;
+    AutoAim1 = 1;
+    AutoAim2 = 2;
+  }
+  enum DetailedDamageResultStyle {
+    Disable = 0;
+    Icon = 1;
+    Full = 2;
+  }
+}
+message ClientOptionsV2 {
+  CloudAnalyticsEventsPbV2.AppDataGroup dg_app = 1;
+  CloudAnalyticsEventsPbV2.SessionDataGroup dg_session = 2;
+  CloudAnalyticsEventsPbV2.DistributionDataGroup dg_distribution = 3;
+  CloudAnalyticsEventsPbV2.HudOptions hud_options = 4;
+  CloudAnalyticsEventsPbV2.ClientOptionsV2.OtherOptions other_options = 5;
+  message OtherOptions {
+    bool display_special_offers = 1;
+    bool use_default_crew_voices = 2;
+  }
+}
+message AdvancedGraphicsOptions {
+  string water_quality = 1;
+  string objects_quality = 2;
+  string vehicles_quality = 3;
+  string effects_quality = 5;
+  string level_of_detail = 6;
+  string fog_quality = 7;
+  string grass_quality = 8;
+  string shadows = 9;
+  string anisotropic_filtering = 10;
+  string antialiasing = 11;
+  bool tank_treads = 13;
+  bool hit_marks = 15;
+}
+message BaseGraphicsOptions {
+  int32 fps_limit = 1;
+  bool grass_in_sniper_mode = 2;
+  bool hd_textures = 3;
+  bool hd_sounds = 4;
+  bool vsync = 6;
+  bool fullscreen = 7;
+  string dynres = 9;
+  bool hangar_season = 10;
+}
+message GraphicsOptionsV2 {
+  CloudAnalyticsEventsPbV2.AppDataGroup dg_app = 1;
+  CloudAnalyticsEventsPbV2.SessionDataGroup dg_session = 2;
+  CloudAnalyticsEventsPbV2.DistributionDataGroup dg_distribution = 3;
+  CloudAnalyticsEventsPbV2.MarketingDataGroup dg_marketing = 4;
+  CloudAnalyticsEventsPbV2.DeviceDataGroup dg_device = 5;
+  CloudAnalyticsEventsPbV2.TechHwDataGroup dg_tech_hw = 6;
+  CloudAnalyticsEventsPbV2.AdvancedGraphicsOptions advanced_options = 7;
+  CloudAnalyticsEventsPbV2.BaseGraphicsOptions base_options = 8;
+  CloudAnalyticsEventsPbV2.GraphicsOptionsEventType event_type = 9;
+  int32 is_rooted = 11;
+}
+message GraphicsChangedV2 {
+  CloudAnalyticsEventsPbV2.AppDataGroup dg_app = 1;
+  CloudAnalyticsEventsPbV2.SessionDataGroup dg_session = 2;
+}
+message TournamentPublicRequestStatsV2 {
+  CloudAnalyticsEventsPbV2.AppDataGroup dg_app = 1;
+  CloudAnalyticsEventsPbV2.SessionDataGroup dg_session = 2;
+  CloudAnalyticsEventsPbV2.RequestDataGroup dg_request = 3;
+  CloudAnalyticsEventsPbV2.ResponseDataGroup dg_response = 4;
+}
+message TournamentServerRequestStatsV2 {
+  CloudAnalyticsEventsPbV2.AppDataGroup dg_app = 1;
+  CloudAnalyticsEventsPbV2.SessionDataGroup dg_session = 2;
+  CloudAnalyticsEventsPbV2.RequestDataGroup dg_request = 3;
+  CloudAnalyticsEventsPbV2.ResponseDataGroup dg_response = 4;
+  int32 command = 5;
+}
+message ABTestGroupV2 {
+  CloudAnalyticsEventsPbV2.AppDataGroup dg_app = 1;
+  CloudAnalyticsEventsPbV2.SessionDataGroup dg_session = 2;
+  CloudAnalyticsEventsPbV2.IdNamePair abtest = 3;
+  CloudAnalyticsEventsPbV2.IdNamePair group = 4;
+  CloudAnalyticsEventsPbV2.IdNamePair status = 5;
+}
+message AppGiftV1 {
+  CloudAnalyticsEventsPbV2.AppDataGroup dg_app = 1;
+  CloudAnalyticsEventsPbV2.SessionDataGroup dg_session = 2;
+  CloudAnalyticsEventsPbV2.InstallDataGroup dg_install = 3;
+  CloudAnalyticsEventsPbV2.IdNamePair step = 4;
+  CloudAnalyticsEventsPbV2.AppGiftV1.GiftDescription gift_description = 5;
+  string spa_sender_id = 6;
+  string spa_receiver_id = 7;
+  CloudAnalyticsEventsPbV2.IdNamePair status = 8;
+  message GiftDescription {
+    int32 bundle_id = 1;
+    float default_price = 2;
+    string default_currency = 3;
+  }
+}
+message AppGarageTutorialV1 {
+  CloudAnalyticsEventsPbV2.AppDataGroup dg_app = 1;
+  CloudAnalyticsEventsPbV2.DistributionDataGroup dg_distribution = 2;
+  CloudAnalyticsEventsPbV2.InstallDataGroup dg_install = 3;
+  CloudAnalyticsEventsPbV2.SessionDataGroup dg_session = 4;
+  string step_id = 5;
+}
+message Ping {
+  string ip = 1;
+  string url = 2;
+  int32 avg_time = 3;
+  float loss = 4;
+  repeated CloudAnalyticsEventsPbV2.Ping traceroute = 5;
+}
+message TechNetworkDiagV1 {
+  CloudAnalyticsEventsPbV2.AppDataGroup dg_app = 1;
+  CloudAnalyticsEventsPbV2.DeviceDataGroup dg_device = 2;
+  string realm = 3;
+  repeated CloudAnalyticsEventsPbV2.Ping pings = 4;
+}
+message UiEnterShopV2 {
+  CloudAnalyticsEventsPbV2.AppDataGroup dg_app = 1;
+  CloudAnalyticsEventsPbV2.SessionDataGroup dg_session = 2;
+  CloudAnalyticsEventsPbV2.DistributionDataGroup dg_distribution = 3;
+  string event_category = 4;
+  string event_payload = 5;
+  string description = 6;
+}

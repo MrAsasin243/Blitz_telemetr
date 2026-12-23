@@ -1,0 +1,17 @@
+// PrebattleRoles_11_2.proto  package=
+syntax = "proto3";
+message DefaultRole {
+  uint32 flags = 1;
+}
+message SquadRole {
+  uint32 flags = 1;
+  uint32 mate_number = 2;
+}
+message PrebattleRole {
+  // oneof role
+  DefaultRole default_role = 1;
+  SquadRole squad_role = 2;
+}
+message PrebattleRolesList {
+  map<uint64, PrebattleRole> roles = 1;
+}

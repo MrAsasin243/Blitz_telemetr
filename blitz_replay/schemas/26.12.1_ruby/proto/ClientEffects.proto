@@ -1,0 +1,58 @@
+// ClientEffects.proto  package=ClientEffectsGenerated
+syntax = "proto3";
+message Vector3 {
+  float x = 1;
+  float y = 2;
+  float z = 3;
+}
+message GravityShotEffect {
+  ClientEffectsGenerated.Vector3 position = 1;
+  uint64 entity_id = 2;
+}
+message RevengeEffect {
+  repeated uint64 revenge_enemies = 1;
+}
+message SpotEyeEffect {
+  repeated uint64 observed_enemies = 1;
+}
+message AvatarClientEffect {
+  // oneof content
+  ClientEffectsGenerated.GravityShotEffect gravityShot = 1;
+  ClientEffectsGenerated.RevengeEffect revengeEffect = 2;
+  ClientEffectsGenerated.SpotEyeEffect spotEyeEffect = 3;
+}
+message OneShotShieldEffect {
+  float startTime = 1;
+  float duration = 2;
+}
+message PoisonEffect {
+  float startTime = 1;
+  float duration = 2;
+}
+message VampiricBoostEffect {
+  uint64 entity_id = 1;
+}
+message VehicleClientEffect {
+  // oneof content
+  ClientEffectsGenerated.OneShotShieldEffect oneShotShield = 1;
+  ClientEffectsGenerated.PoisonEffect poison = 2;
+  ClientEffectsGenerated.VampiricBoostEffect vampiricBoost = 3;
+}
+message ContinuousClientEffect {
+  // oneof content
+  ClientEffectsGenerated.AvatarClientEffect avatar = 1;
+  ClientEffectsGenerated.VehicleClientEffect vehicle = 2;
+}
+message ExtrasEffect {
+  uint64 entity_id = 1;
+  uint32 serializedItemType = 2;
+  int32 argument = 3;
+}
+message IncreaseLevelEffect {
+  uint64 entity_id = 1;
+}
+message ShortClientEffect {
+  // oneof content
+  ClientEffectsGenerated.ExtrasEffect extrasEffect = 1;
+  ClientEffectsGenerated.IncreaseLevelEffect increaseLevelEffect = 2;
+}

@@ -1,0 +1,58 @@
+// AccountCommands.proto  package=AccountCommands
+syntax = "proto3";
+enum OperationType {
+  REMOVE = 0;
+  EQUIP = 1;
+}
+message SelectPrebattleVehicle {
+  uint32 veh_inv_id = 1;
+  uint32 serialized_camouflage = 2;
+  uint32 serialized_customization = 3;
+}
+message TranferSquadCommanderRole {
+  uint32 new_commander_id = 1;
+}
+message SetVehicleRankVisibility {
+  uint32 serialized_veh_type = 1;
+  bool is_visible = 2;
+}
+message AccountCommand {
+  // oneof content
+  AccountCommands.SelectPrebattleVehicle select_prebattle_vehicle = 1;
+  AccountCommands.TranferSquadCommanderRole transfer_commander_role = 2;
+  AccountCommands.UpdateTreasureSlotData update_treasure = 3;
+  AccountCommands.SwapTreasureSlotsData swap_treasure = 4;
+  AccountCommands.FreeAllTreasureSlotsData free_all_treasures = 5;
+  AccountCommands.SetVehicleRankVisibility set_vehicle_rank_visibility = 6;
+  AccountCommands.ReceiveTreasureMachineReward receive_treasure_reward = 7;
+  AccountCommands.SessionStats session_stat = 8;
+  AccountCommands.GetVehCollisionModelData get_collision_model = 9;
+  AccountCommands.ShootingGallery shooting_gallery = 10;
+}
+message UpdateTreasureSlotData {
+  string event_name = 1;
+  uint32 serialized_item_type = 2;
+  int32 slot_id = 3;
+  AccountCommands.OperationType op_type = 4;
+}
+message SwapTreasureSlotsData {
+  string event_name = 1;
+  int32 slot_from_id = 2;
+  int32 slot_to_id = 3;
+}
+message FreeAllTreasureSlotsData {
+  string event_name = 1;
+}
+message ReceiveTreasureMachineReward {
+  string event_name = 1;
+}
+message SessionStats {
+  uint32 sessionIndex = 1;
+}
+message GetVehCollisionModelData {
+  uint32 serialized_veh_type = 1;
+}
+message ShootingGallery {
+  string event_name = 1;
+  uint32 hits = 2;
+}

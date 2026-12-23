@@ -1,0 +1,5 @@
+// ChestUsageCacheData.proto  package=
+syntax = "proto3";
+message ChestUsageCacheData {
+  bool should_skip_multi_chest_content = 1;
+}

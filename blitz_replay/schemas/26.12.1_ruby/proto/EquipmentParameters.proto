@@ -1,0 +1,27 @@
+// EquipmentParameters.proto  package=EquipmentParameters
+syntax = "proto3";
+message Vector3 {
+  float x = 1;
+  float y = 2;
+  float z = 3;
+}
+message HunterMarkParameters {
+  uint64 entity_id = 1;
+}
+message CurseParameters {
+  uint64 entity_id = 1;
+}
+message TornadoParameters {
+  uint64 entity_id = 1;
+}
+message GravityShotParameters {
+  EquipmentParameters.Vector3 cameraPoint = 1;
+  EquipmentParameters.Vector3 targetPoint = 2;
+}
+message EquipmentParameters {
+  // oneof content
+  EquipmentParameters.HunterMarkParameters hunterMark = 1;
+  EquipmentParameters.CurseParameters curse = 2;
+  EquipmentParameters.GravityShotParameters gravityShot = 3;
+  EquipmentParameters.TornadoParameters tornadoHellgames = 4;
+}

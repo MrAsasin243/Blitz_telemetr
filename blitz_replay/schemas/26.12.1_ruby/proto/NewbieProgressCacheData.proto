@@ -1,0 +1,6 @@
+// NewbieProgressCacheData.proto  package=
+syntax = "proto3";
+message NewbieProgressCacheData {
+  bool selectNationsAlreadyShown = 1;
+  int64 playerDbId = 2;
+}

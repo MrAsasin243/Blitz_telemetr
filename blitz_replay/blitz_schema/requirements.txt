@@ -1,0 +1,3 @@
+# нужны только для команды `extract`; check / diff / versions работают без них
+protobuf>=4.21
+unicorn>=2.0

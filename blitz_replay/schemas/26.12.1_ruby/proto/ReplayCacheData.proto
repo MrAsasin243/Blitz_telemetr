@@ -1,0 +1,13 @@
+// ReplayCacheData.proto  package=
+syntax = "proto3";
+message ReplayCacheData {
+  map<string, ReplayCacheData.Entry> replays = 1;
+  string version = 2;
+  message Entry {
+    uint64 arena_unique_id = 1;
+    bool is_favorite = 2;
+    bool is_local = 3;
+    uint64 replay_add_time = 4;
+    uint64 dbid = 5;
+  }
+}

@@ -1,0 +1,8 @@
+// VideoActionCacheData.proto  package=
+syntax = "proto3";
+message VideoActionCacheData {
+  map<string, VideoActionCacheData.VectorVideoActionNames> actionToVideoFiles = 2;
+  message VectorVideoActionNames {
+    repeated string videoActionFiles = 1;
+  }
+}

@@ -1,0 +1,53 @@
+// Diary.proto  package=Proto
+syntax = "proto3";
+message Diary {
+  Proto.Diary.Lesson chat_lesson = 1;
+  Proto.Diary.QuestsJournalLesson quests_lesson = 2;
+  Proto.Diary.Lesson customization_lesson = 3;
+  Proto.Diary.Lesson storage_lesson = 4;
+  Proto.Diary.Lesson training_rooms_lesson = 5;
+  Proto.Diary.Lesson replay_lesson = 6;
+  Proto.Diary.Lesson replay_menu_lesson = 7;
+  Proto.Diary.Lesson battle_type_button_lesson = 8;
+  bool provisions_lesson_not_finished = 9;
+  bool consumables_slot_unlocked_lesson_not_finished = 10;
+  Proto.Diary.Lesson x2_lesson = 11;
+  Proto.Diary.Lesson crew_button_lesson = 12;
+  Proto.Diary.Lesson rating_battle_type_lesson = 13;
+  Proto.Diary.Lesson gold_ammo_lesson = 14;
+  bool xn_certificate_lesson_not_finished = 15;
+  bool battle_pass_lesson_finished = 16;
+  bool battle_pass_rewards_lesson_finished = 17;
+  bool battle_pass_deposits_lesson_finished = 18;
+  uint32 battle_pass_buying_levels_tooltips_showed = 19;
+  bool clan_tasks_invite_lesson_finished = 20;
+  bool clan_tasks_lesson_finished = 21;
+  bool newcomers2020_lesson_finished = 22;
+  bool newcomers7x7_lesson_finished = 23;
+  bool newcomers2020_reward_lesson_finished = 24;
+  bool is_7x7_enabled_notification_shown = 25;
+  bool bth2021_might_lesson_finished = 26;
+  bool main_quests_lesson_finished = 27;
+  bool battle_pass_tasks_lesson_finished = 28;
+  bool battle_pass_tasks_license_lesson_finished = 29;
+  bool battle_pass_tasks_collect_lesson_finished = 30;
+  bool bth2022_sk_lesson_finished = 31;
+  Proto.Diary.RatingSeasonBeginPopup rating_season_begin_popup = 32;
+  bool is_nickname_change_lesson_finished = 33;
+  bool is_infinitely_ammo_lesson_finished = 34;
+  bool is_premium_account_lesson_finished = 35;
+  bool is_ban_map_lesson_completed = 36;
+  bool is_armor_viewer_lesson_finished = 37;
+  message Lesson {
+    bool is_not_finished = 1;
+    bool button_is_hidden = 2;
+  }
+  message QuestsJournalLesson {
+    bool is_not_finished = 1;
+    bool button_is_hidden = 2;
+    bool is_gift_hint_available = 3;
+  }
+  message RatingSeasonBeginPopup {
+    uint32 season_id = 1;
+  }
+}

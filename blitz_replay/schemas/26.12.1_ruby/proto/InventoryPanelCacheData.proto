@@ -1,0 +1,5 @@
+// InventoryPanelCacheData.proto  package=
+syntax = "proto3";
+message InventoryPanelCacheData {
+  map<int32, int32> tanksLastXp = 1;
+}

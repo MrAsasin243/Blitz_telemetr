@@ -1,0 +1,7 @@
+// MapBanFilterCacheData.proto  package=
+syntax = "proto3";
+message MapBanFilterCacheData {
+  bool is_summer_season_active = 1;
+  bool is_winter_season_active = 2;
+  bool is_desert_season_active = 3;
+}

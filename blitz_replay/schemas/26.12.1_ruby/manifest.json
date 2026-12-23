@@ -1,0 +1,21 @@
+{
+ "client_version": "26.12.1_ruby",
+ "entity_classes": [
+  "Account",
+  "AreaDestructibles",
+  "Avatar",
+  "DetachedTurret",
+  "Flock",
+  "FlockExotic",
+  "KineticObject",
+  "Login",
+  "OfflineEntity",
+  "Vehicle"
+ ],
+ "exe_name": "tanksblitz.exe",
+ "exe_sha256": "c54a4dfab2fdaa1410fd3c39c7bf1257a71aa190831139a0b9a94c03b6d8d0ca",
+ "exe_size": 91562496,
+ "extracted": "2026-12-22",
+ "proto_files": 64,
+ "tool_version": "1.0.0"
+}

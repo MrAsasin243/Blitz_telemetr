@@ -1,0 +1,16 @@
+// CollisionModels.proto  package=
+syntax = "proto3";
+import "BSPModel.proto";
+message CollisionModel {
+  BSPModel model = 1;
+  Vertex subPartPosition = 2;
+  Vertex position = 3;
+  VehiclePart subParts = 4;
+}
+message VehiclePart {
+  map<string, CollisionModel> models = 1;
+}
+message FullVehicleModel {
+  map<string, VehiclePart> parts = 1;
+  BSPModel hull = 2;
+}

@@ -1,0 +1,232 @@
+// Clan.proto  package=ClanProto
+syntax = "proto3";
+enum eClanRole {
+  ClanRoleNone = 0;
+  ClanRoleCommander = 1;
+  ClanRoleExecutiveOfficer = 2;
+  ClanRoleGuest = 16;
+}
+enum eSearchSort {
+  SearchSortNone = 0;
+  SearchSortCreatedAtDesc = 1;
+  SearchSortMemberCountDesc = 2;
+}
+enum eClanApplicationStatus {
+  ClanApplicationStatusAccepted = 0;
+  ClanApplicationStatusDeclined = 1;
+  ClanApplicationStatusDeleted = 2;
+}
+enum eClanRecruitingPolicy {
+  ClanRecruitingPolicyUnknown = 0;
+  ClanRecruitingPolicyAutoForEveryone = 1;
+  ClanRecruitingPolicyAutoByRestrictions = 2;
+  ClanRecruitingPolicyManualByApplication = 3;
+  ClanRecruitingPolicyClosed = 4;
+}
+enum eTransactionStatus {
+  TransactionStatusCommited = 0;
+  TransactionStatusRejected = 1;
+  TransactionStatusDeleted = 2;
+  TransactionStatusExpired = 3;
+}
+enum eClanApiError {
+  ClanApiErrorNone = 0;
+  ClanApiErrorUnknown = 1;
+  ClanApiErrorInternalServerError = 2;
+  ClanApiErrorExternalServerError = 3;
+  ClanApiErrorServerOnMaintenance = 4;
+  ClanApiErrorClansAreDisabled = 5;
+  ClanApiErrorRequestWasCancelled = 6;
+  ClanApiErrorDataError = 7;
+  ClanApiErrorAccountBanned = 8;
+  ClanApiErrorBanWorkerError = 9;
+  ClanApiErrorSpaError = 10;
+  ClanApiErrorUnknownAccount = 11;
+  ClanApiErrorAccountInTransaction = 12;
+  ClanApiErrorAccountAlreadyInClan = 13;
+  ClanApiErrorAccountNotInClan = 14;
+  ClanApiErrorAccountIsNotActive = 15;
+  ClanApiErrorAccountIsClanLeader = 16;
+  ClanApiErrorAccountDoesNotMeetRequirements = 17;
+  ClanApiErrorClanAlreadyExist = 18;
+  ClanApiErrorClanDoesNotExist = 19;
+  ClanApiErrorClanIsNotActive = 20;
+  ClanApiErrorClanInTransaction = 21;
+  ClanApiErrorClanAlreadyDisbanded = 22;
+  ClanApiErrorClanMembersCountError = 23;
+  ClanApiErrorClanIsFull = 24;
+  ClanApiErrorRenameInCooldown = 25;
+  ClanApiErrorTransactionAlreadyExist = 26;
+  ClanApiErrorNewInvoiceFailed = 27;
+  ClanApiErrorChangeLeadershipCooldown = 28;
+  ClanApiErrorRoleAlreadyAssigned = 29;
+  ClanApiErrorDemoAccountPermissionDenied = 30;
+  ClanApiErrorRecruitingRestrictionsMismatch = 31;
+  ClanApiErrorRecruitingPolicyMismatch = 32;
+  ClanApiErrorTooManyInvites = 33;
+  ClanApiErrorProxyValidationFailed = 34;
+  ClanApiErrorProxyLittleMoney = 35;
+  ClanApiErrorInviteDoesNotExists = 36;
+  ClanApiErrorSpendingLock = 37;
+  ClanApiErrorException = 38;
+  ClanApiErrorApplicationIsNotActive = 39;
+}
+message Empty {
+}
+message Id {
+  int64 data = 1;
+}
+message Ids {
+  repeated int64 data = 1;
+}
+message Clan {
+  int64 clan_id = 1;
+  string tag = 2;
+  string name = 3;
+  string description = 4;
+  string motto = 5;
+  int32 members_count = 6;
+  map<int64, ClanProto.eClanRole> members_roles = 7;
+  int64 created_at = 8;
+  int64 emblem_preset_id = 9;
+  ClanProto.eClanRecruitingPolicy recruiting_policy = 10;
+  repeated int32 languages = 11;
+  int32 battles_count = 12;
+  int32 win_rate = 13;
+  int32 average_damage = 14;
+}
+message ClanWithoutMembersRoles {
+  ClanProto.Clan clan = 1;
+  ClanProto.eClanRole initiator_role = 2;
+}
+message SearchClanRequest {
+  int32 offset = 1;
+  int32 limit = 2;
+  string game = 3;
+  bool search_recommended = 4;
+  bool request_total = 5;
+  bool request_members = 6;
+  int32 min_members = 7;
+  int32 max_members = 8;
+  string text = 9;
+  ClanProto.eSearchSort search_sort = 10;
+  repeated int32 languages = 11;
+}
+message SearchClanResponse {
+  repeated ClanProto.Clan clans = 1;
+  int32 match_count = 2;
+}
+message MemberClanRoleCollection {
+  map<int64, ClanProto.eClanRole> data = 1;
+}
+message SetMemberRoleRequest {
+  int64 member_id = 1;
+  string role = 2;
+}
+message UpdateClanCaptionRequest {
+  string description = 1;
+  string motto = 2;
+  int32 emblem_id = 3;
+}
+message CreateClanRequest {
+  string name = 1;
+  string tag = 2;
+  string motto = 3;
+  string description = 4;
+  int32 emblem_id = 5;
+}
+message EditClanNameAndTagRequest {
+  string name = 1;
+  string tag = 2;
+}
+message ClanBrief {
+  int64 id = 1;
+  string name = 2;
+  string tag = 3;
+}
+message AccountClanBriefCollection {
+  map<int64, ClanProto.ClanBrief> data = 1;
+}
+message GetInvitesRequest {
+  int64 account_id = 1;
+  int64 clan_id = 2;
+}
+message GetApplicationsRequest {
+  int64 account_id = 1;
+  int64 clan_id = 2;
+}
+message Application {
+  int64 application_id = 1;
+  int64 account_id = 2;
+  int64 created_at = 3;
+}
+message ApplicationCollection {
+  repeated ClanProto.Application data = 1;
+}
+message SetApplicationStateRequest {
+  int64 application_id = 1;
+  ClanProto.eClanApplicationStatus status = 2;
+}
+message SetClanRecruitingRestrictionsRequest {
+  ClanProto.eClanRecruitingPolicy recruiting_policy = 1;
+  int32 battles_count = 2;
+  int32 win_rate = 3;
+  int32 average_damage = 4;
+}
+message SessionAccountPoints {
+  int64 data = 1;
+}
+message MemberPointsCollection {
+  map<int64, int64> data = 1;
+}
+message ClanPoints {
+  int64 data = 1;
+}
+message GetTaskPointsRequest {
+  int64 clan_id = 1;
+  bool stored = 2;
+}
+message TaskPoints {
+  int32 data = 1;
+}
+message GetTaskTotalProgressRequest {
+  int64 clan_id = 1;
+  bool stored = 2;
+}
+message TaskProgress {
+  int64 account_id = 1;
+  int32 points = 2;
+  int32 battles_count = 3;
+  int32 tasks_count = 4;
+}
+message MemberTaskProgressCollection {
+  map<int64, ClanProto.TaskProgress> data = 1;
+}
+message ClanTransactionResponse {
+  ClanProto.eTransactionStatus status = 1;
+  repeated string error_fields = 2;
+  int64 clan_id = 3;
+}
+message Error {
+  ClanProto.eClanApiError code = 1;
+  string description = 2;
+}
+message OperationResponse {
+  ClanProto.Error error = 1;
+  bool empty = 2;
+  // oneof data
+  ClanProto.AccountClanBriefCollection account_clan_brief_collection = 3;
+  ClanProto.ApplicationCollection application_collection = 4;
+  ClanProto.Clan clan = 5;
+  ClanProto.ClanWithoutMembersRoles clan_without_members_roles = 6;
+  ClanProto.ClanTransactionResponse clan_transaction_response = 7;
+  ClanProto.ClanPoints clan_points = 8;
+  ClanProto.Id id = 9;
+  ClanProto.Ids ids = 10;
+  ClanProto.MemberClanRoleCollection member_clan_role_collection = 11;
+  ClanProto.MemberPointsCollection member_points_collection = 12;
+  ClanProto.MemberTaskProgressCollection member_task_progress_collection = 13;
+  ClanProto.SearchClanResponse search_clan = 14;
+  ClanProto.SessionAccountPoints session_account_points = 15;
+  ClanProto.TaskPoints task_points = 16;
+}

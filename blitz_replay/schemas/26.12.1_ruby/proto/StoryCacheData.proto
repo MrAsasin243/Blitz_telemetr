@@ -1,0 +1,7 @@
+// StoryCacheData.proto  package=
+syntax = "proto3";
+message StoryCacheData {
+  map<string, int32> selectedSteps = 1;
+  map<string, bool> introCache = 2;
+  map<string, int32> lastDisplayedProxyProgress = 3;
+}
