@@ -1,0 +1,101 @@
+<!doctype html><meta charset="utf-8"><title>Blitz map viewer</title>
+<style>body{margin:0;overflow:hidden;background:#8fa6b8;font:14px sans-serif}label{position:fixed;left:10px;top:10px;background:#fff;color:#000;padding:8px;border-radius:6px}</style>
+<label>GLB: <input type="file" id="f" accept=".glb"> <input type="checkbox" id="lm" checked>lightmap <span id="s"></span></label>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;          // цвета как в игре, без гамма-пересчёта
+renderer.setPixelRatio(devicePixelRatio); renderer.setSize(innerWidth, innerHeight); document.body.append(renderer.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 1, 5000);
+camera.position.set(0, 350, 400);
+const controls = new OrbitControls(camera, renderer.domElement);
+const useLm = {value: true};
+document.getElementById('lm').onchange = e => useLm.value = e.target.checked;
+addEventListener('resize', () => { camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+function icon(label) {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
+  g.lineWidth = 4; g.strokeStyle = '#c9d2da'; g.fillStyle = 'rgba(40,52,64,0.85)';
+  g.beginPath();
+  if (label === 'base') g.arc(32, 32, 28, 0, 2 * Math.PI); else g.rect(5, 5, 54, 54);
+  g.fill(); g.stroke(); g.fillStyle = '#fff';
+  if (label === 'base') { g.fillRect(21, 14, 4, 37); g.fillRect(25, 16, 21, 16); }
+  else { g.font = 'bold 36px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(label, 32, 34); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; return t;
+}
+const vert = `
+varying vec2 vUv; varying vec2 vLm;
+uniform vec4 lmST; varying vec3 vCol;
+#ifdef BILLBOARD
+attribute vec4 _pivot; attribute vec2 _offset;
+#endif
+#ifdef HAS_LM
+attribute vec2 uv1;
+#endif
+void main(){
+  vUv = uv;
+  vCol = vec3(1.0);
+  #ifdef USE_COLOR
+  vCol = color;
+  #endif
+  #ifdef HAS_LM
+  vLm = uv1 * lmST.xy + lmST.zw;
+  #endif
+  vec4 eye = modelViewMatrix * vec4(position, 1.0);
+  #ifdef BILLBOARD
+  if (_pivot.w > 0.0) eye = modelViewMatrix * vec4(_pivot.xyz, 1.0) + vec4(_offset * length(modelMatrix[0].xyz), 0.0, 0.0);
+  #endif
+  gl_Position = projectionMatrix * eye;
+}`;
+const frag = `
+varying vec2 vUv; varying vec2 vLm;
+varying vec3 vCol;
+uniform sampler2D map, lightMap; uniform vec4 tint; uniform float cut; uniform bool useLm;
+void main(){
+  vec4 c = tint * vec4(vCol, 1.0);
+  #ifdef HAS_MAP
+  c *= texture2D(map, vUv);
+  #endif
+  if (c.a < cut) discard;
+  #ifdef HAS_LM
+  if (useLm) c.rgb *= texture2D(lightMap, vLm).rgb * 2.0;
+  #endif
+  gl_FragColor = vec4(c.rgb, tint.a);
+}`;
+
+document.getElementById('f').onchange = async e => {
+  const status = document.getElementById('s'); status.textContent = 'загрузка…';
+  const gltf = await new GLTFLoader().parseAsync(await e.target.files[0].arrayBuffer(), '');
+  const lightmaps = {};
+  for (const i of gltf.scene.userData.lightmapTextures || []) {
+    const t = await gltf.parser.getDependency('texture', i); t.colorSpace = THREE.NoColorSpace; lightmaps[i] = t;
+  }
+  gltf.scene.traverse(o => {
+    if (!o.isMesh) return;
+    const m = o.material, lm = o.userData.lightmap, hasLm = lm && o.geometry.attributes.uv1;
+    if (m.map) { m.map.colorSpace = THREE.NoColorSpace; m.map.anisotropy = 8; }
+    const defines = {}; if (m.map) defines.HAS_MAP = 1; if (hasLm) defines.HAS_LM = 1;
+    if (o.geometry.attributes._pivot) { defines.BILLBOARD = 1; o.frustumCulled = false; }
+    o.material = new THREE.ShaderMaterial({defines, vertexShader: vert, fragmentShader: frag,
+      transparent: m.transparent, depthWrite: !m.transparent, side: m.side, vertexColors: m.vertexColors,
+      uniforms: {map: {value: m.map}, tint: {value: new THREE.Vector4(m.color.r, m.color.g, m.color.b, m.opacity)},
+        cut: {value: m.alphaTest}, useLm, lightMap: {value: hasLm ? lightmaps[lm.texture] : null},
+        lmST: {value: hasLm ? new THREE.Vector4(...lm.scale, ...lm.offset) : new THREE.Vector4()}}});
+  });
+  scene.clear(); scene.add(gltf.scene);
+  const marks = [];
+  gltf.scene.traverse(o => { if (o.userData.indicator) marks.push(o); });
+  for (const o of marks) {                      // значки баз и точек видны сквозь всё, как в игре
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({map: icon(o.userData.indicator),
+      depthTest: false, depthWrite: false, sizeAttenuation: false, transparent: true}));
+    sprite.scale.set(0.045, 0.045, 1); sprite.renderOrder = 1000; o.getWorldPosition(sprite.position);
+    scene.add(sprite);
+  }
+  status.textContent = 'готово';
+};
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+</script>
